@@ -5,7 +5,7 @@ export interface PreparedDocument {
   base64: string;
 }
 
-export const MAX_PDF_BYTES = 15 * 1024 * 1024; // 15 MB
+export const MAX_PDF_BYTES = 3 * 1024 * 1024; // 3 MB (Vercel body limit)
 
 export function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;

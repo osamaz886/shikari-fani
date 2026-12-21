@@ -184,8 +184,8 @@ function localizeError(dialect: Dialect, kind: 'missingKey' | 'invalidKey' | 'qu
       badini: 'پەڕگەیا PDF نەیا دروستە یان تێکچوویە. هیڤیە پەڕگەیەکا دروست یا PDF هەلبژێرە.',
     },
     pdfTooLarge: {
-      sorani: 'قەبارەی PDF زۆر گەورەیە. تکایە پەڕگەیەکی بچووکتر لە ١٥ مێگابایت بنێرە.',
-      badini: 'قەبارەیێ PDF گەلەک مەزنە. هیڤیە پەڕگەیەکا بچووکتر ژ ١٥ مێگابایت بهنێرە.',
+      sorani: 'قەبارەی PDF زۆر گەورەیە. تکایە پەڕگەیەکی بچووکتر لە ٣ مێگابایت بنێرە.',
+      badini: 'قەبارەیێ PDF گەلەک مەزنە. هیڤیە پەڕگەیەکا بچووکتر ژ ٣ مێگابایت بهنێرە.',
     },
     badInput: {
       sorani: 'تکایە پرسیارێک بنووسە، وێنەیەک یان پەڕگەی PDF هەڵبژێرە.',
@@ -249,8 +249,10 @@ interface SolveBody {
   history?: HistoryItem[];
 }
 
+const app = express();
+export default app;
+
 async function startServer() {
-  const app = express();
   app.use(express.json({ limit: '24mb' }));
 
   app.get('/api/health', (_req: Request, res: Response) => {
@@ -540,6 +542,9 @@ ${dialectNote}
       res.status(mapped.status).json({ error: mapped.message });
     }
   });
+
+  // On Vercel the platform serves dist/ and calls the app itself
+  if (process.env.VERCEL) return;
 
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
