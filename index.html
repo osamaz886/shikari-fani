@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ckb" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>شیکاری فەنی — بیرکاری پۆلی ١٢</title>
+    <meta
+      name="description"
+      content="ئەپی پاوای شیکاری خێرا و فەنی بیرکاری پۆلی ١٢ی زانستی لە کوردستان — شیکار بە نووسین و وێنە، کتێبخانەی فەنەکان و تاقیکردنەوەی وزاری."
+    />
+    <meta property="og:title" content="شیکاری فەنی — بیرکاری پۆلی ١٢" />
+    <meta
+      property="og:description"
+      content="ئەپی پاوای شیکاری خێرا و فەنی بیرکاری پۆلی ١٢ی زانستی لە کوردستان — شیکار بە نووسین و وێنە، کتێبخانەی فەنەکان و تاقیکردنەوەی وزاری."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#0B6E52" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="شیکاری فەنی" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@500;600;700&family=Vazirmatn:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem('shikari_fani_settings_v1');
+          var theme = raw ? JSON.parse(raw).theme : 'system';
+          var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (theme === 'dark' || (theme === 'system' && prefersDark)) {
+            document.documentElement.classList.add('dark');
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', '#0B110F');
+          }
+          var fontSize = raw ? JSON.parse(raw).fontSize : 'normal';
+          if (fontSize === 'large') {
+            document.documentElement.classList.add('text-comfort-lg');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-[#F6F8F7] text-[#0F1D18] dark:bg-[#0B110F] dark:text-[#EFF4F2] antialiased selection:bg-[#0B6E52]/20 dark:selection:bg-[#16A377]/30">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

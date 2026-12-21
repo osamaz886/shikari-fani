@@ -1,0 +1,581 @@
+import 'dotenv/config';
+import express from 'express';
+import type { Request, Response } from 'express';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { GoogleGenAI } from '@google/genai';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const PORT = Number(process.env.PORT) || 3000;
+const MODEL_NAME = 'gemini-helium';
+
+type Dialect = 'sorani' | 'badini';
+type SubjectId =
+  | 'general'
+  | 'math'
+  | 'physics'
+  | 'chemistry'
+  | 'biology'
+  | 'kurdish'
+  | 'arabic'
+  | 'english'
+  | 'religion';
+
+const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+const MAX_PDF_BASE64_LENGTH = 22 * 1024 * 1024; // ~15 MB raw PDF
+const MAX_IMAGE_BASE64_LENGTH = 9 * 1024 * 1024;
+
+const SUBJECT_NAMES: Record<SubjectId, { sorani: string; badini: string; focus: string }> = {
+  general: {
+    sorani: 'هەموو بابەتەکانی زانستی و ئایین (دیاریکردنی بابەت بە شێوەی خۆکار)',
+    badini: 'هەمی بابەتێن زانستی و ئایین (دیارکرنا بابەتی ب ئۆتۆماتیکی)',
+    focus: 'Auto-detect the subject from the question, image, or PDF (Math, Physics, Chemistry, Biology, Kurdish, Arabic, English, or Islamic Education / Religion).',
+  },
+  math: {
+    sorani: 'بیرکاری پۆلی ١٢ی زانستی',
+    badini: 'بیرکاریا پۆلا ١٢ زانستی',
+    focus: 'Prioritize shortest fani/shortcut methods (L\'Hôpital, degree comparison, symmetry, quick derivatives/integrals) and verify every algebraic step.',
+  },
+  physics: {
+    sorani: 'فیزیا پۆلی ١٢ی زانستی',
+    badini: 'فیزیا پۆلا ١٢ زانستی',
+    focus: 'List given values concisely, write the core formula with SI units, calculate clearly, and double-check unit conversions and signs.',
+  },
+  chemistry: {
+    sorani: 'کیمیا پۆلی ١٢ی زانستی',
+    badini: 'کیمیا پۆلا ١٢ زانستی',
+    focus: 'Balance chemical equations accurately, show molar/pH/equilibrium shortcuts, use clean chemical notation inside $...$ (e.g. $\\text{H}_2\\text{SO}_4$).',
+  },
+  biology: {
+    sorani: 'زیندەزانی پۆلی ١٢ی زانستی',
+    badini: 'زیندەوەرزانیا پۆلا ١٢ زانستی',
+    focus: 'Give crisp, exam-ready bullet points, clear comparisons, exact scientific terms (keeping technical English terms in parentheses when helpful).',
+  },
+  kurdish: {
+    sorani: 'زمانی کوردی و ئەدەب (پۆلی ١٢)',
+    badini: 'زمانێ کوردی و ئەدەب (پۆلا ١٢)',
+    focus: 'Explain grammar, syntax, morphology, and literature concisely with clear exam recognition tricks and examples.',
+  },
+  arabic: {
+    sorani: 'زمانی عەرەبی (پۆلی ١٢)',
+    badini: 'زمانێ عەرەبی (پۆلا ١٢)',
+    focus: 'Keep Arabic examples, words, and parsing (الإعراب) exact in Arabic script, while explaining rules and shortcuts clearly in the requested Kurdish dialect.',
+  },
+  english: {
+    sorani: 'زمانی ئینگلیزی (پۆلی ١٢)',
+    badini: 'زمانێ ئینگلیزی (پۆلا ١٢)',
+    focus: 'Keep English sentences/grammar structures exact, explain rules and exam traps concisely in the requested Kurdish dialect.',
+  },
+  religion: {
+    sorani: 'ئایین و پەروەردەی ئیسلامی (پۆلی ١٢)',
+    badini: 'ئایین و پەروەردەیا ئیسلامی (پۆلا ١٢)',
+    focus: 'Cover Islamic Education (پەروەردەی ئیسلامی) for Grade 12 Kurdistan curriculum: Quranic verses (تەفسیر), Tajweed rules (تەجوید و ئەحکامەکانی نون و میم), Hadith (فەرموودە), Fiqh/creed (بیروباوەڕ و حوکمەکان), and Prophet biography (سیرەت). Keep Quranic verses and Hadiths exact in Arabic script and explain accurately and respectfully in the requested Kurdish dialect with concise exam-ready points.',
+  },
+};
+
+const CHAPTER_LABELS: Record<string, string> = {
+  limits: 'بەندی ١: سنوورەکان (Limits and Continuity)',
+  derivatives: 'بەندی ٢: داڕشتە (Derivatives)',
+  applications: 'بەندی ٣: بەکارهێنانی داڕشتە (Applications of Derivatives)',
+  integrals: 'بەندی ٤: تەواوکاری (Integrals)',
+  logs: 'بەندی ٥: فانکشنی لۆگاریتمی و توان (Logarithmic & Exponential Functions)',
+  differential: 'بەندی ٦: هاوکێشەی جیاکاری و ڕووبەر و قەبارە (Differential Equations & Area/Volume)',
+};
+
+function buildSystemInstruction(dialect: Dialect, subject: SubjectId, mode: string, hasPdf: boolean): string {
+  const subj = SUBJECT_NAMES[subject] ?? SUBJECT_NAMES.general;
+
+  const dialectRules =
+    dialect === 'badini'
+      ? `زمان و زاراوە: **تەنها کوردی بادینی (بەهدینی) ب پیتێن عەرەبی** بنڤیسە!
+- نموونەیا پەیڤێن بادینی: بەرسڤ، شیکار، پرسیار، هەمی، ب کورتی، گاڤ، ڕێکا بلەز، بۆچوون، دێ، یێ/یا، ژ، ل سەر، د ناڤ، هەلبژێرە، خال، یاسا.
+- تەنها زاراوە زانستی/تەکنیکییە ئینگلیزییەکان وەک (limit، derivative، integral، pH، ATP، momentum) یان ڕستەی ئینگلیزی و عەرەبی بهێلە.
+- ل دێڕا ئێکێ ناڤێ ڕێکێ یان فێڵێ بنڤیسە:
+  ڕێگا: <ناڤێ ڕێکێ یان بابەتێ سەرەکی>
+- ل دووماهیکێ بەرسڤا دووماهیکێ ل سەر دێڕەکا جودا بنڤیسە:
+  بەرسڤ: <بەرسڤا دووماهیکێ>`
+      : `زمان و زاراوە: **تەنها کوردی سۆرانی** ڕێکوپێک و ساکار بنووسە!
+- تەنها وشە تەکنیکییەکان وەک (limit، derivative، integral، pH، ATP، momentum) یان ڕستەی ئینگلیزی و عەرەبی بە زمانی خۆیان بمێننەوە.
+- لە یەکەم هێڵدا ناوی ڕێگا یان فەنەکە بەم شێوەیە بنووسە:
+  فەن: <ناوی فەنەکە یان بابەتە سەرەکییەکە>
+- لە کۆتاییدا وەڵامە کۆتاییەکە لەسەر هێڵێکی سەربەخۆ بنووسە بەم شێوەیە:
+  وەڵام: <وەڵامە کۆتاییەکە>`;
+
+  const modeRules =
+    mode === 'wazari'
+      ? dialect === 'badini'
+        ? `دۆخێ نها: ستایلێ وەزاری (هەلبژارتن).
+ب بلەزترین ڕێک بگەهە بەرسڤا دروست و خالێن هەلبژارتنێ یێن شاش دیار بکە دا قوتابی خەلەت نەبیت.`
+        : `دۆخی ئێستا: ستایلی وزاری (هەڵبژاردن).
+بە خێراترین ڕێگا بگەڕێ وەڵامە ڕاستەکە و ئاماژەیەکی کورت بدە بۆ دوورخستنەوەی هەڵەی باوی قوتابیان لە تاقیکردنەوەی وزاری.`
+      : mode === 'detailed'
+        ? dialect === 'badini'
+          ? `دۆخێ نها: شیکار ب وردی (ڕێکا پەرتووکێ).
+گاڤ ب گاڤ ب ڕۆهنی شیکار بکە و هەر گاڤەکێ ب کورتی ڕۆهن بکە دا قوتابی ب تەمامی تێبگەهیت.`
+          : `دۆخی ئێستا: شیکاری وردەکاری (ڕێگای کتێب).
+هەنگاو بە هەنگاو و بە ڕێکوپێکی وەک کتێبی فەرمی شی بکەوە و هەر هەنگاوێک بە کورتی ڕوون بکەرەوە تا قوتابی بە تەواوی تێبگات.`
+        : dialect === 'badini'
+          ? `دۆخێ نها: شیکارا بلەز (فەنی).
+ب کورتترین و بلەزترین ڕێک شیکار بکە، هەر گاڤەک ل سەر ئێک دێڕ و ب ژمارە (1. 2. 3.).`
+          : `دۆخی ئێستا: فەنی خێرا.
+بە کورتترین و خێراترین ڕێگا شی بکەوە، هەر هەنگاوێک لەسەر یەک هێڵ و ژمارەدار (1. 2. 3.).`;
+
+  const pdfRules = hasPdf
+    ? `\nڕێنمایی تایبەت بۆ پەڕگەی PDF:
+- تەواوی پەڕگە PDF ـەکە بە وردی بخوێنەرەوە.
+- کاتێک پرسیار یان بابەتەکان دەهێنیت، ژمارەی پەڕە یان ژمارەی پرسیارەکە بنووسە ئەگەر لە PDF ـەکەدا هەبێت.
+- هیچ شتێک لە خۆتەوە دروست مەکە کە لە PDF ـەکەدا نییە؛ ئەگەر پەڕەیەک لێڵ بوو یان نەخوێندرایەوە، بە ڕوونی بیڵێ.
+- ئەگەر PDF ـەکە زۆر پرسیاری تێدایە، بە لیستی ڕێک و ژمارەدار هەموویان یان ئەوانەی قوتابی داوای کردووە شی بکەوە.`
+    : '';
+
+  return `تۆ مامۆستایەکی شارەزای هەموو بابەتەکانی پۆلی 12ی زانستی و پەروەردەی ئیسلامی (ئایین) لە هەرێمی کوردستان.
+بابەتی ئێستا: ${dialect === 'badini' ? subj.badini : subj.sorani}
+Guidance: ${subj.focus}
+
+${dialectRules}
+
+فۆرماتکردن:
+- هەموو فۆرمولای بیرکاری، فیزیا و کیمیا بە LaTeX بنووسە: بۆ ناو دێڕ $...$ و بۆ هاوکێشەی سەربەخۆ $$...$$.
+- ژمارە و پیتە زانستییەکان لەناو $...$ بە ئینگلیزی (0-9, x, y, N, kg, mol) بنووسە تا چەپ-بۆ-ڕاست ڕێک دەربکەون.
+- درێژدادڕی مەکە و پێشەکی وەک «سڵاو» مەنووسە مەگەر قوتابی تەنها سڵاوی کردبێت.
+- دڵنیابە لە وردی هەموو حیسابات و زانیارییەکان.
+${modeRules}${pdfRules}`;
+}
+
+function getGeminiClient(): GoogleGenAI | null {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) return null;
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+  });
+}
+
+function localizeError(dialect: Dialect, kind: 'missingKey' | 'invalidKey' | 'quota' | 'notFound' | 'generic' | 'empty' | 'pdfInvalid' | 'pdfTooLarge' | 'badInput'): string {
+  const map: Record<typeof kind, Record<Dialect, string>> = {
+    missingKey: {
+      sorani: 'کلیلی خزمەتگوزاری شیکار هێشتا لە سێرڤەر دانەنراوە. تکایە لە Settings > Secrets زیاد بکرێت.',
+      badini: 'کلیلێ خزمەتگوزاریا شیکارێ هێشتا ل سێرڤەری نەهاتیە دانان. هیڤیە د Settings > Secrets دا بهێتە زێدەکرن.',
+    },
+    invalidKey: {
+      sorani: 'کلیلی API دروست نییە یان ڕێگەپێدانی نییە. تکایە لە Settings > Secrets پشکنینی بۆ بکە.',
+      badini: 'کلیلێ API نەیێ دروستە یان ڕێپێدان نینە. هیڤیە د Settings > Secrets دا پشکنینێ بۆ بکە.',
+    },
+    quota: {
+      sorani: 'لەم کاتەدا ژمارەی داواکارییەکان گەیشتووەتە سنوور. تکایە کەمێک چاوەڕێ بکە و دووبارە هەوڵ بدەرەوە.',
+      badini: 'نها ژمارەیا داخازیان گەهشتیە سنووری. هیڤیە پیچەکێ چاڤەڕێ بە و دووبارە هەولبدە.',
+    },
+    notFound: {
+      sorani: 'مۆدێلی شیکار ئێستا بەردەست نییە. تکایە دواتر دووبارە هەوڵ بدەرەوە.',
+      badini: 'مۆدێلێ شیکارێ نها نە یێ بەردەستە. هیڤیە پاشی دووبارە هەولبدە.',
+    },
+    generic: {
+      sorani: 'ببورە، کێشەیەک لە کاتی شیکارکردندا ڕوویدا. تکایە دووبارە هەوڵ بدەرەوە.',
+      badini: 'ببورە، کێشەیەک د دەمێ شیکارکرنێ دا چێبوو. هیڤیە دووبارە هەولبدە.',
+    },
+    empty: {
+      sorani: 'هیچ وەڵامێک وەرنەگیرا. تکایە دووبارە پرسیارەکە بنێرە.',
+      badini: 'چ بەرسڤ نەهاتنە وەرگرتن. هیڤیە دووبارە پرسیارێ بهنێرە.',
+    },
+    pdfInvalid: {
+      sorani: 'پەڕگەی PDF نادروستە یان تێکچووە. تکایە پەڕگەیەکی ڕاستەقینەی PDF هەڵبژێرە.',
+      badini: 'پەڕگەیا PDF نەیا دروستە یان تێکچوویە. هیڤیە پەڕگەیەکا دروست یا PDF هەلبژێرە.',
+    },
+    pdfTooLarge: {
+      sorani: 'قەبارەی PDF زۆر گەورەیە. تکایە پەڕگەیەکی بچووکتر لە ١٥ مێگابایت بنێرە.',
+      badini: 'قەبارەیێ PDF گەلەک مەزنە. هیڤیە پەڕگەیەکا بچووکتر ژ ١٥ مێگابایت بهنێرە.',
+    },
+    badInput: {
+      sorani: 'تکایە پرسیارێک بنووسە، وێنەیەک یان پەڕگەی PDF هەڵبژێرە.',
+      badini: 'هیڤیە پرسیارەکێ بنڤیسە، وێنەیەک یان پەڕگەیا PDF هەلبژێرە.',
+    },
+  };
+  return map[kind][dialect];
+}
+
+function mapGeminiError(err: unknown, dialect: Dialect): { status: number; message: string } {
+  const raw = err instanceof Error ? err.message : String(err ?? '');
+  const statusMatch =
+    (typeof err === 'object' && err !== null && 'status' in err && typeof (err as { status?: unknown }).status === 'number'
+      ? (err as { status: number }).status
+      : undefined) ?? 0;
+
+  if (statusMatch === 403 || statusMatch === 401 || /API_KEY_INVALID|PERMISSION_DENIED/i.test(raw)) {
+    return { status: 403, message: localizeError(dialect, 'invalidKey') };
+  }
+  if (statusMatch === 429 || /RESOURCE_EXHAUSTED|quota|rate limit/i.test(raw)) {
+    return { status: 429, message: localizeError(dialect, 'quota') };
+  }
+  if (statusMatch === 404 || /NOT_FOUND/i.test(raw)) {
+    return { status: 502, message: localizeError(dialect, 'notFound') };
+  }
+  return { status: 500, message: localizeError(dialect, 'generic') };
+}
+
+function isValidPdfBase64(base64: string): boolean {
+  // Valid base64 prefix of "%PDF-" is "JVBERi" (first 4 bytes "%PDF" = "JVBER" -> 5th byte "-" gives "JVBERi")
+  const cleaned = base64.trim();
+  if (cleaned.length < 16) return false;
+  if (!/^[A-Za-z0-9+/=\s]+$/.test(cleaned.slice(0, 64))) return false;
+  try {
+    const header = Buffer.from(cleaned.slice(0, 12), 'base64').subarray(0, 5).toString('ascii');
+    return header === '%PDF-';
+  } catch {
+    return false;
+  }
+}
+
+interface HistoryItem {
+  role: 'user' | 'assistant';
+  text: string;
+}
+
+interface SolveBody {
+  message?: string;
+  mode?: 'fani' | 'wazari' | 'detailed';
+  dialect?: Dialect;
+  subject?: SubjectId;
+  image?: {
+    mimeType: string;
+    data: string;
+  } | null;
+  document?: {
+    mimeType: string;
+    data: string;
+    name?: string;
+  } | null;
+  history?: HistoryItem[];
+}
+
+async function startServer() {
+  const app = express();
+  app.use(express.json({ limit: '24mb' }));
+
+  app.get('/api/health', (_req: Request, res: Response) => {
+    res.json({ ok: true, configured: Boolean(process.env.GEMINI_API_KEY?.trim()) });
+  });
+
+  app.post('/api/solve', async (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as SolveBody;
+    const dialect: Dialect = body.dialect === 'badini' ? 'badini' : 'sorani';
+    const subject: SubjectId =
+      body.subject && body.subject in SUBJECT_NAMES ? body.subject : 'general';
+    const mode =
+      body.mode === 'wazari' || body.mode === 'detailed' || body.mode === 'fani' ? body.mode : 'fani';
+
+    const ai = getGeminiClient();
+    if (!ai) {
+      res.status(503).json({ error: localizeError(dialect, 'missingKey') });
+      return;
+    }
+
+    const message = typeof body.message === 'string' ? body.message.trim().slice(0, 8000) : '';
+    const image = body.image && typeof body.image === 'object' ? body.image : null;
+    const document = body.document && typeof body.document === 'object' ? body.document : null;
+    const history = Array.isArray(body.history) ? body.history.slice(-8) : [];
+
+    if (!message && !image && !document) {
+      res.status(400).json({ error: localizeError(dialect, 'badInput') });
+      return;
+    }
+
+    if (image) {
+      if (!ALLOWED_IMAGE_MIMES.has(image.mimeType) || typeof image.data !== 'string' || image.data.length === 0) {
+        res.status(400).json({
+          error:
+            dialect === 'badini'
+              ? 'جۆرێ وێنەی پشتەڤانی ناهێتە کرن. هیڤیە JPG یان PNG بکاربینە.'
+              : 'جۆری وێنەکە پشتگیری ناکرێت. تکایە JPG یان PNG بەکاربهێنە.',
+        });
+        return;
+      }
+      if (image.data.length > MAX_IMAGE_BASE64_LENGTH) {
+        res.status(413).json({
+          error:
+            dialect === 'badini'
+              ? 'قەبارەیێ وێنەی گەلەک مەزنە. هیڤیە وێنەیەکێ بچووکتر بهنێرە.'
+              : 'قەبارەی وێنەکە زۆر گەورەیە. تکایە وێنەیەکی بچووکتر بنێرە.',
+        });
+        return;
+      }
+    }
+
+    if (document) {
+      if (document.mimeType !== 'application/pdf' || typeof document.data !== 'string' || document.data.length === 0) {
+        res.status(400).json({ error: localizeError(dialect, 'pdfInvalid') });
+        return;
+      }
+      if (document.data.length > MAX_PDF_BASE64_LENGTH) {
+        res.status(413).json({ error: localizeError(dialect, 'pdfTooLarge') });
+        return;
+      }
+      if (!isValidPdfBase64(document.data)) {
+        res.status(400).json({ error: localizeError(dialect, 'pdfInvalid') });
+        return;
+      }
+    }
+
+    const historyBlock = history
+      .filter((h) => h && (h.role === 'user' || h.role === 'assistant') && typeof h.text === 'string' && h.text.trim())
+      .map((h) => `${h.role === 'user' ? 'قوتابی' : 'مامۆستا'}: ${h.text.trim().slice(0, 1500)}`)
+      .join('\n\n');
+
+    const defaultPrompt = document
+      ? dialect === 'badini'
+        ? 'ڤێ پەڕگەیا PDF ب وردی بخوینە، هەمی پرسیار یان خالێن سەرەکی ب ڕێکا بلەز شیکار و پوختە بکە.'
+        : 'ئەم پەڕگەی PDF ـە بە وردی بخوێنەرەوە، پرسیار و خاڵە گرنگەکان بە ڕێکوپێکی و بە کورتترین ڕێگای فەنی شی بکەوە و پوختەی بکە.'
+      : dialect === 'badini'
+        ? 'ڤێ پرسیارا د ناڤ وێنەی دا ب ڕۆهنی شیکار بکە.'
+        : 'تکایە ئەم پرسیارەی ناو وێنەکە بە ڕوونی شی بکەوە.';
+
+    const safeDocName =
+      typeof document?.name === 'string' ? document.name.replace(/[\r\n\0]/g, '').trim().slice(0, 120) : '';
+    const docTag = safeDocName ? `[PDF: ${safeDocName}]\n` : '';
+
+    const promptText = historyBlock
+      ? `[پوختەی گفتوگۆی پێشوو]\n${historyBlock}\n\n${docTag}[پرسیاری ئێستای قوتابی]\n${message || defaultPrompt}`
+      : `${docTag}${message || defaultPrompt}`;
+
+    const systemInstruction = buildSystemInstruction(dialect, subject, mode, Boolean(document));
+
+    type ContentBlock =
+      | { type: 'document'; mime_type: 'application/pdf'; data: string }
+      | { type: 'image'; mime_type: string; data: string }
+      | { type: 'text'; text: string };
+
+    const blocks: ContentBlock[] = [];
+    if (document) {
+      blocks.push({
+        type: 'document',
+        mime_type: 'application/pdf',
+        data: document.data,
+      });
+    }
+    if (image) {
+      blocks.push({
+        type: 'image',
+        mime_type: image.mimeType,
+        data: image.data,
+      });
+    }
+    blocks.push({
+      type: 'text',
+      text: promptText,
+    });
+
+    const input: string | ContentBlock[] = document || image ? blocks : promptText;
+
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders();
+
+    let clientClosed = false;
+    res.on('close', () => {
+      if (!res.writableEnded) {
+        clientClosed = true;
+      }
+    });
+
+    const writeEvent = (payload: Record<string, unknown>) => {
+      if (!clientClosed && !res.writableEnded) {
+        res.write(`data: ${JSON.stringify(payload)}\n\n`);
+      }
+    };
+
+    try {
+      res.write(': ok\n\n');
+      const stream = await ai.interactions.create({
+        model: MODEL_NAME,
+        input,
+        system_instruction: systemInstruction,
+        generation_config: {
+          thinking_level: document ? 'medium' : mode === 'fani' ? 'low' : 'medium',
+        },
+        stream: true,
+        store: false,
+      });
+
+      let emittedText = false;
+      for await (const event of stream) {
+        if (clientClosed) break;
+        if (event.event_type === 'step.delta' && event.delta.type === 'text' && event.delta.text) {
+          emittedText = true;
+          writeEvent({ type: 'delta', text: event.delta.text });
+        }
+      }
+
+      if (!clientClosed) {
+        if (!emittedText) {
+          writeEvent({
+            type: 'error',
+            error: localizeError(dialect, 'empty'),
+          });
+        } else {
+          writeEvent({ type: 'done' });
+        }
+        res.end();
+      }
+    } catch (err) {
+      const mapped = mapGeminiError(err, dialect);
+      writeEvent({ type: 'error', error: mapped.message });
+      if (!res.writableEnded) {
+        res.end();
+      }
+    }
+  });
+
+  app.post('/api/quiz/generate', async (req: Request, res: Response) => {
+    const dialect: Dialect = req.body?.dialect === 'badini' ? 'badini' : 'sorani';
+    const subject: SubjectId =
+      req.body?.subject && req.body.subject in SUBJECT_NAMES ? req.body.subject : 'math';
+    const chapterRaw = typeof req.body?.chapter === 'string' ? req.body.chapter : 'all';
+
+    const ai = getGeminiClient();
+    if (!ai) {
+      res.status(503).json({ error: localizeError(dialect, 'missingKey') });
+      return;
+    }
+
+    const subjInfo = SUBJECT_NAMES[subject];
+    const topicDesc =
+      subject === 'math' && chapterRaw !== 'all' && chapterRaw in CHAPTER_LABELS
+        ? `${subjInfo.sorani} — ${CHAPTER_LABELS[chapterRaw]}`
+        : dialect === 'badini'
+          ? subjInfo.badini
+          : subjInfo.sorani;
+
+    const dialectNote =
+      dialect === 'badini'
+        ? 'تەواوی دەق، بژاردەکان، ناڤێ ڕێکێ و شیکار ب **کوردی بادینی (بەهدینی)** بنڤیسە.'
+        : 'تەواوی دەق، هەڵبژاردنەکان، ناوی فەنەکە و شیکار بە **کوردی سۆرانی** بنووسە.';
+
+    try {
+      const interaction = await ai.interactions.create({
+        model: MODEL_NAME,
+        input: `یەک پرسیاری نوێی هەڵبژاردنی (4 بژاردە) بە ستایلی تاقیکردنەوەی وزاری پۆلی 12 دروست بکە بۆ: ${topicDesc}.
+${dialectNote}
+دڵنیابە حیسابات و زانیارییەکان 100% ڕاستن و هیچ دوو هەڵبژاردنێک وەک یەک نین. هاوکێشەی زانستی و بیرکاری بە $...$ بنووسە.`,
+        system_instruction:
+          'تۆ داڕێژەری پرسیاری وزاری پۆلی 12ی زانستی و پەروەردەی ئیسلامیت (ئایین) لە کوردستان. تەنها JSON بگەڕێنەرەوە بەپێی سکێماکە و دڵنیابە correctIndex بە تەواوی لەگەڵ وەڵامە ڕاستەکە دەگونجێت.',
+        store: false,
+        generation_config: {
+          thinking_level: 'high',
+        },
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              prompt: { type: 'string', description: 'دەقی پرسیارەکە بە زاراوەی داواکراو و فۆرمولای LaTeX بە $...$' },
+              options: {
+                type: 'array',
+                items: { type: 'string' },
+                description: 'چوار هەڵبژاردن (دەقاودەق 4 دانە)',
+              },
+              correctIndex: { type: 'integer', description: 'ژمارەی هەڵبژاردنە ڕاستەکە لە 0 تا 3' },
+              trickName: { type: 'string', description: 'ناوی فەن یان ڕێگای خێرا / یاسا' },
+              explanation: { type: 'string', description: 'شیکاری کورت بە 2-4 هەنگاو و فۆرمولای $...$' },
+              chapter: {
+                type: 'string',
+                description: 'بۆ بیرکاری یەکێک لە: limits, derivatives, applications, integrals, logs, differential',
+              },
+            },
+            required: ['prompt', 'options', 'correctIndex', 'trickName', 'explanation'],
+          },
+        },
+      });
+
+      const raw = interaction.output_text?.trim();
+      if (!raw) {
+        res.status(502).json({ error: localizeError(dialect, 'empty') });
+        return;
+      }
+
+      const parsed = JSON.parse(raw) as {
+        prompt?: string;
+        options?: string[];
+        correctIndex?: number;
+        trickName?: string;
+        explanation?: string;
+        chapter?: string;
+      };
+
+      if (
+        !parsed.prompt ||
+        !Array.isArray(parsed.options) ||
+        parsed.options.length !== 4 ||
+        typeof parsed.correctIndex !== 'number' ||
+        parsed.correctIndex < 0 ||
+        parsed.correctIndex > 3
+      ) {
+        res.status(502).json({ error: localizeError(dialect, 'generic') });
+        return;
+      }
+
+      const resolvedChapter =
+        subject === 'math' && parsed.chapter && parsed.chapter in CHAPTER_LABELS
+          ? parsed.chapter
+          : subject === 'math' && chapterRaw !== 'all' && chapterRaw in CHAPTER_LABELS
+            ? chapterRaw
+            : undefined;
+
+      res.json({
+        id: `ai-${Date.now()}`,
+        subject,
+        chapter: resolvedChapter,
+        prompt: parsed.prompt,
+        options: parsed.options,
+        correctIndex: parsed.correctIndex,
+        trickName: parsed.trickName || (dialect === 'badini' ? 'ڕێکا بلەز' : 'شیکاری فەنی'),
+        explanation: parsed.explanation || '',
+        source: 'ai',
+      });
+    } catch (err) {
+      const mapped = mapGeminiError(err, dialect);
+      res.status(mapped.status).json({ error: mapped.message });
+    }
+  });
+
+  if (process.env.NODE_ENV !== 'production') {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: {
+        middlewareMode: true,
+        hmr: process.env.DISABLE_HMR !== 'true',
+      },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distPath = path.resolve(__dirname, 'dist');
+    app.use(
+      express.static(distPath, {
+        setHeaders(res, filePath) {
+          if (filePath.endsWith('.webmanifest')) {
+            res.setHeader('Content-Type', 'application/manifest+json');
+          }
+          if (filePath.endsWith('sw.js')) {
+            res.setHeader('Cache-Control', 'no-cache');
+          }
+        },
+      }),
+    );
+    app.get('*', (_req: Request, res: Response) => {
+      res.sendFile(path.join(distPath, 'index.html'));
+    });
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Server running on http://0.0.0.0:${PORT}`);
+  });
+}
+
+startServer().catch((err) => {
+  console.error('Failed to start server:', err);
+  process.exit(1);
+});

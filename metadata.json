@@ -1,0 +1,10 @@
+{
+  "name": "شیکاری فەنی",
+  "description": "ئەپی پاوای شیکاری خێرا و فەنی بیرکاری پۆلی ١٢ی زانستی لە کوردستان — شیکار بە نووسین و وێنە، کتێبخانەی فەنەکان و تاقیکردنەوەی وزاری بەبێ ئینتەرنێت.",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
