@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { Monitor, Moon, Sun, Trash2, Wifi, WifiOff } from 'lucide-react';
 import { MATH_TRICKS, QUIZ_BANK } from '../data/curriculum';
-import { SUBJECTS, UI_COPY } from '../data/i18n';
+import { UI_COPY } from '../data/i18n';
+import { ContactCard } from './ContactCard';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
-import type { AppSettings, Dialect, SolveMode, SubjectId, ThemePreference } from '../types';
+import type { AppSettings, Dialect, SolveMode, ThemePreference } from '../types';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface SettingsViewProps {
@@ -129,32 +130,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     );
                   })}
                 </div>
-              </div>
-
-              {/* Default Subject */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-[#ECF1EE] dark:border-[#1E2B26]">
-                <div className="space-y-0.5">
-                  <div className="text-sm font-medium text-[#0F1D18] dark:text-[#EFF4F2]">
-                    {t.defaultSubjectLabel}
-                  </div>
-                  <div className="text-xs text-[#5E7169] dark:text-[#849890]">
-                    {t.defaultSubjectDesc}
-                  </div>
-                </div>
-                <select
-                  value={settings.defaultSubject}
-                  onChange={(e) =>
-                    onUpdateSettings({ defaultSubject: e.target.value as SubjectId })
-                  }
-                  aria-label={t.defaultSubjectLabel}
-                  className="min-h-[40px] rounded-xl border border-[#DCE3DF] dark:border-[#24332E] bg-[#F8FAF9] dark:bg-[#16211D] px-3.5 text-xs font-semibold text-[#0F1D18] dark:text-[#EFF4F2] focus:outline-none focus:border-[#0B6E52] cursor-pointer"
-                >
-                  {SUBJECTS.map((subj) => (
-                    <option key={subj.id} value={subj.id}>
-                      {subj.label[settings.dialect]}
-                    </option>
-                  ))}
-                </select>
               </div>
 
               {/* Font size */}
@@ -370,14 +345,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <p className="text-xs leading-relaxed text-[#44564F] dark:text-[#A8B9B2]">
                 {t.aboutBody}
               </p>
-              <a
-                href="https://t.me/osamanzeermustafa"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="min-h-[44px] inline-flex items-center justify-center rounded-xl bg-[#0B6E52] hover:bg-[#085841] text-white px-5 text-sm font-semibold"
-              >
-                پەیوەندی بە تەلەگرام
-              </a>
+              <ContactCard />
             </section>
           </div>
         </div>

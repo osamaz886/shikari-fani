@@ -196,7 +196,7 @@ export interface UICopy {
 
 export const UI_COPY: Record<Dialect, UICopy> = {
   sorani: {
-    brand: 'شیکاری فەنی',
+    brand: 'زیرەک',
     nav: {
       solver: 'شیکار',
       tricks: 'فەنەکان',
@@ -205,7 +205,7 @@ export const UI_COPY: Record<Dialect, UICopy> = {
       settings: 'ڕێکخستن',
     },
     mobileTitle: {
-      solver: 'شیکاری فەنی',
+      solver: 'زیرەک',
       tricks: 'کتێبخانەی فەنەکان',
       quiz: 'تاقیکردنەوەی وزاری',
       saved: 'پاشەکەوتکراوەکان',
@@ -225,12 +225,12 @@ export const UI_COPY: Record<Dialect, UICopy> = {
       wazari: { label: 'وزاری', hint: 'ستایلی هەڵبژاردنی پۆلی ١٢' },
       detailed: { label: 'وردەکاری', hint: 'هەنگاو بە هەنگاو وەک کتێب' },
     },
-    solverKicker: 'هەموو بابەتەکانی زانستی و ئایین · سۆرانی و بادینی',
-    solverHeading: 'پرسیار بنووسە یان PDF باربکە',
+    solverKicker: 'مامۆستای زیرەکی تۆ',
+    solverHeading: 'هەر پرسیارێکت هەیە بینێرە',
     solverSubheading:
-      'شیکاری خێرا و پوختە بۆ بیرکاری، فیزیا، کیمیا، زیندەزانی، کوردی، عەرەبی، ئینگلیزی و ئایین بە هەردوو زاراوەی سۆرانی و بادینی.',
+      'خۆی دەزانێت پرسیارەکە چ بابەتێکە، شیکاری دەکات و دەڵێت بۆچی.',
     uploadPdf: 'بارکردنی پەڕگەی PDF',
-    uploadPdfSub: 'پرسیاری وزاری، مەلزەمە، یان کتێب (تا ٣ مێگابایت)',
+    uploadPdfSub: 'پرسیاری وزاری، مەلزەمە، یان کتێب (PDF گەورە بێت، لاپەڕە هەڵدەبژێریت)',
     dropPdfHere: 'پەڕگەی PDF یان وێنە لێرە دابنێ',
     quickSamples: 'نموونەی خێرا',
     placeholderOnline: 'پرسیارەکەت بنووسە یان لەسەر PDF ـەکە بپرسە...',
@@ -277,7 +277,7 @@ export const UI_COPY: Record<Dialect, UICopy> = {
     byBook: 'بە ڕێگای کتێب',
     similarQuestion: 'پرسیاری هاوشێوە',
     solutionLabel: 'شیکار',
-    methodLabel: 'ڕێگای شیکار',
+    methodLabel: 'فەن',
     finalAnswerLabel: 'وەڵامی کۆتایی',
     questionByImage: 'پرسیار بە وێنە',
     questionByPdf: 'شیکارکردنی پەڕگەی PDF',
@@ -327,7 +327,7 @@ export const UI_COPY: Record<Dialect, UICopy> = {
     savedEmptyTrickDesc:
       'لە کتێبخانەی فەنەکاندا ئەو یاسا گرنگانە نیشانە بکە کە دەتەوێت شەوی تاقیکردنەوە بە خێرایی چاویان پێدا بخشێنیتەوە.',
     openTricks: 'کردنەوەی فەنەکان',
-    settingsKicker: 'ئەپی شیکاری فەنی',
+    settingsKicker: 'ئەپی زیرەک',
     settingsTitle: 'ڕێکخستنەکان و دامەزراندن',
     appearanceTitle: 'ڕووکار، زاراوە و شێوازی خوێندن',
     themeLabel: 'ڕەنگی ئەپ',
@@ -360,7 +360,7 @@ export const UI_COPY: Record<Dialect, UICopy> = {
     resetQuiz: 'سفرکردنەوەی ئاماری تاقیکردنەوە',
     resetQuizConfirm: 'ئامارەکانی تاقیکردنەوە سفر بکرێنەوە؟',
     no: 'نەخێر',
-    aboutTitle: 'دەربارەی شیکاری فەنی',
+    aboutTitle: 'دەربارەی زیرەک',
     aboutBody:
       'ئامادەکراوە بۆ قوتابیانی پۆلی ١٢ی زانستی و پەروەردەی ئیسلامی (ئایین) بە هەردوو زاراوەی سۆرانی و بادینی. دەتوانیت PDFی کتێب، مەلزەمە و پرسیاری وزاری باربکەیت بۆ شیکار و پوختەکردن. پەڕگە بارکراوەکان تەنها لە کاتی شیکاردا دەنێردرێن و پاشەکەوتی مێژوو تەنها لەسەر ئامێری خۆت هەڵدەگیرێت.',
     pdfWrongType: 'تکایە تەنها پەڕگەی PDF هەڵبژێرە.',
@@ -368,7 +368,7 @@ export const UI_COPY: Record<Dialect, UICopy> = {
     pdfReadError: 'خوێندنەوەی پەڕگەی PDF سەرکەوتوو نەبوو.',
   },
   badini: {
-    brand: 'شیکارا فەنی',
+    brand: 'زیرەک',
     nav: {
       solver: 'شیکار',
       tricks: 'ڕێکێن بلەز',
@@ -377,7 +377,7 @@ export const UI_COPY: Record<Dialect, UICopy> = {
       settings: 'ڕێکخستن',
     },
     mobileTitle: {
-      solver: 'شیکارا فەنی',
+      solver: 'زیرەک',
       tricks: 'پەرتووکخانا ڕێکێن بلەز',
       quiz: 'ئەزموونا وەزاری',
       saved: 'پاشەکەوتکری',
@@ -397,12 +397,12 @@ export const UI_COPY: Record<Dialect, UICopy> = {
       wazari: { label: 'وەزاری', hint: 'ستایلێ هەلبژارتنێ یێ پۆلا ١٢' },
       detailed: { label: 'ب وردی', hint: 'گاڤ ب گاڤ وەکی پەرتووکێ' },
     },
-    solverKicker: 'هەمی بابەتێن زانستی و ئایین · بادینی و سۆرانی',
+    solverKicker: 'مامۆستایێ تە یێ زیرەک',
     solverHeading: 'پرسیارێ بنڤیسە یان PDF باربکە',
     solverSubheading:
-      'شیکارا بلەز و پوختە بۆ بیرکاری، فیزیا، کیمیا، زیندەوەرزانی، کوردی، عەرەبی، ئینگلیزی و ئایین ب هەردوو زاراوەیێن بادینی و سۆرانی.',
+      'ئەو ب خۆ دزانیت پرسیار چ بابەتە، شیکار دکەت و دبێژیت بۆچی.',
     uploadPdf: 'بارکرنا پەڕگەیا PDF',
-    uploadPdfSub: 'پرسیارێن وەزاری، مەلزەمە، یان پەرتووک (هەتا ٣ مێگابایت)',
+    uploadPdfSub: 'پرسیارێن وەزاری، مەلزەمە، یان پەرتووک (PDF مەزن بیت، لاپەران هەلدبژێری)',
     dropPdfHere: 'پەڕگەیا PDF یان وێنەی ل ڤێرە دانێ',
     quickSamples: 'نموونەیێن بلەز',
     placeholderOnline: 'پرسیارا خۆ بنڤیسە یان ل سەر PDF بپرسە...',
@@ -499,7 +499,7 @@ export const UI_COPY: Record<Dialect, UICopy> = {
     savedEmptyTrickDesc:
       'د پەرتووکخانا ڕێکێن بلەز دا وان یاسایێن گرنگ نیشان بکە یێن تە دڤێت شەڤا ئەزموونێ ب بلەز بخوینی.',
     openTricks: 'ڤەکرنا ڕێکێن بلەز',
-    settingsKicker: 'ئەپا شیکارا فەنی',
+    settingsKicker: 'ئەپا زیرەک',
     settingsTitle: 'ڕێکخستن و دامەزراندن',
     appearanceTitle: 'ڕووکار، زاراوە و شێوازێ خاندنێ',
     themeLabel: 'ڕەنگێ ئەپێ',
@@ -532,7 +532,7 @@ export const UI_COPY: Record<Dialect, UICopy> = {
     resetQuiz: 'سفرکرنا ئامارێن ئەزموونێ',
     resetQuizConfirm: 'ئامارێن ئەزموونێ بهێنە سفرکرن؟',
     no: 'نەخێر',
-    aboutTitle: 'دەربارەی شیکارا فەنی',
+    aboutTitle: 'دەربارەی زیرەک',
     aboutBody:
       'هاتیە ئامادەکرن بۆ قوتابیێن پۆلا ١٢ زانستی و پەروەردەیا ئیسلامی (ئایین) ب هەردوو زاراوەیێن بادینی و سۆرانی. دشی PDF یا پەرتووک، مەلزەمە و پرسیارێن وەزاری باربکەی بۆ شیکار و پوختەکرنێ. پەڕگە بتنێ د دەمێ شیکارێ دا دهێنە هنارتن و دیرووک بتنێ ل سەر ئامیرێ تە دهێتە هەلگرتن.',
     pdfWrongType: 'هیڤیە بتنێ پەڕگەیا PDF هەلبژێرە.',

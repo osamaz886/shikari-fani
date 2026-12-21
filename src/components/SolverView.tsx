@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowUp,
@@ -9,10 +9,15 @@ import {
   Copy,
   FileText,
   FileUp,
+  Files,
   ImagePlus,
   MessageSquare,
   Moon,
   PanelRight,
+  PenLine,
+  BookOpen,
+  GraduationCap,
+  Zap,
   Plus,
   RotateCcw,
   Search,
@@ -24,7 +29,7 @@ import {
   X,
 } from 'lucide-react';
 import { MATH_SYMBOLS } from '../data/curriculum';
-import { SUBJECT_MAP, SUBJECT_STARTERS, SUBJECTS, UI_COPY } from '../data/i18n';
+import { UI_COPY } from '../data/i18n';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import type {
   ChatMessage,
@@ -35,8 +40,9 @@ import type {
   SubjectId,
 } from '../types';
 import { prepareImageForUpload, type PreparedImage } from '../utils/image';
-import { formatFileSize, preparePdfForUpload, type PreparedDocument } from '../utils/pdf';
-import { MathText, parseSolutionText, SolutionCardBody } from './MathText';
+import { formatFileSize, MAX_PDF_BYTES, preparePdfForUpload, type PreparedDocument } from '../utils/pdf';
+import { ContactCard } from './ContactCard';
+import { MathText, parseSolutionText, SolutionCardBody, textDirection } from './MathText';
 
 interface SolverViewProps {
   dialect: Dialect;
@@ -62,7 +68,15 @@ interface SolverViewProps {
   onConsumePendingPrompt: () => void;
 }
 
+// Loaded only when needed, so the app itself stays fast
+const PdfPagePicker = lazy(() => import('./PdfPagePicker'));
+
 const MODE_ORDER: SolveMode[] = ['fani', 'wazari', 'detailed'];
+
+function ModeIcon({ mode }: { mode: SolveMode }) {
+  const Icon = mode === 'fani' ? Zap : mode === 'wazari' ? GraduationCap : BookOpen;
+  return <Icon className="w-3.5 h-3.5" />;
+}
 
 function formatTime(ts: number): string {
   try {
@@ -113,6 +127,9 @@ export const SolverView: React.FC<SolverViewProps> = ({
   const [attachedPdf, setAttachedPdf] = useState<PreparedDocument | null>(null);
   // Keeps the last uploaded PDF in memory per session so students can ask follow-up questions
   const [sessionPdfs, setSessionPdfs] = useState<Record<string, PreparedDocument>>({});
+  const [pickerFile, setPickerFile] = useState<File | null>(null);
+  // Original PDF of the current attachment, so pages can be re-chosen
+  const [sourcePdf, setSourcePdf] = useState<File | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [keypadOpen, setKeypadOpen] = useState(false);
@@ -150,15 +167,6 @@ export const SolverView: React.FC<SolverViewProps> = ({
         s.messages.some((m) => m.text.toLowerCase().includes(q)),
     );
   }, [sessions, historySearch]);
-
-  const visibleStarters = useMemo(() => {
-    if (subject === 'general') {
-      return SUBJECT_STARTERS.slice(0, 4);
-    }
-    const match = SUBJECT_STARTERS.filter((s) => s.subject === subject);
-    const others = SUBJECT_STARTERS.filter((s) => s.subject !== subject);
-    return [...match, ...others].slice(0, 4);
-  }, [subject]);
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -214,6 +222,11 @@ export const SolverView: React.FC<SolverViewProps> = ({
     const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
     try {
       if (isPdf) {
+        setSourcePdf(file);
+        if (file.size > MAX_PDF_BYTES) {
+          setPickerFile(file);
+          return;
+        }
         const prepared = await preparePdfForUpload(file, {
           wrongType: t.pdfWrongType,
           tooLarge: t.pdfTooLarge,
@@ -291,14 +304,14 @@ export const SolverView: React.FC<SolverViewProps> = ({
     overrideImage?: PreparedImage | null,
     overridePdf?: PreparedDocument | null,
     overrideMode?: SolveMode,
-    overrideSubject?: SubjectId,
   ) => {
     if (isStreaming) return;
     const text = (overrideText !== undefined ? overrideText : input).trim();
     const img = overrideImage !== undefined ? overrideImage : attachedImage;
     const newPdf = overridePdf !== undefined ? overridePdf : attachedPdf;
     const activeMode = overrideMode ?? mode;
-    const activeSubject = overrideSubject ?? subject;
+    // The model detects the subject itself from the question
+    const activeSubject: SubjectId = 'general';
 
     // Reuse session PDF on follow-up questions if user didn't attach a fresh image/pdf
     const docToSend: PreparedDocument | null = newPdf ?? (!img ? activeSessionPdf : null);
@@ -315,7 +328,6 @@ export const SolverView: React.FC<SolverViewProps> = ({
     if (overrideImage === undefined) setAttachedImage(null);
     if (overridePdf === undefined) setAttachedPdf(null);
     if (overrideMode) onModeChange(overrideMode);
-    if (overrideSubject) onSubjectChange(overrideSubject);
 
     const now = Date.now();
     const userMsg: ChatMessage = {
@@ -548,7 +560,7 @@ export const SolverView: React.FC<SolverViewProps> = ({
       .reverse()
       .find((m) => m.role === 'user');
     if (!prevUser) return;
-    void sendMessage(prevUser.text, null, null, prevUser.mode ?? mode, prevUser.subject ?? subject);
+    void sendMessage(prevUser.text, null, null, prevUser.mode ?? mode);
   };
 
   const handleCopy = async (id: string, text: string) => {
@@ -610,10 +622,7 @@ export const SolverView: React.FC<SolverViewProps> = ({
         ) : (
           filteredSessions.map((session) => {
             const active = session.id === activeSessionId;
-            const subjLabel =
-              session.subject && SUBJECT_MAP[session.subject]
-                ? SUBJECT_MAP[session.subject].label[dialect]
-                : t.modes[session.mode].label;
+            const subjLabel = t.modes[session.mode].label;
             return (
               <div
                 key={session.id}
@@ -725,6 +734,30 @@ export const SolverView: React.FC<SolverViewProps> = ({
         </div>
       )}
 
+      {pickerFile && (
+        <Suspense fallback={null}>
+          <PdfPagePicker
+            file={pickerFile}
+            onCancel={() => setPickerFile(null)}
+            onDone={async (chosen) => {
+              setPickerFile(null);
+              try {
+                setAttachedPdf(
+                  await preparePdfForUpload(chosen, {
+                    wrongType: t.pdfWrongType,
+                    tooLarge: t.pdfTooLarge,
+                    readError: t.pdfReadError,
+                  }),
+                );
+                setAttachedImage(null);
+              } catch (err) {
+                setUploadError(err instanceof Error ? err.message : t.pdfReadError);
+              }
+            }}
+          />
+        </Suspense>
+      )}
+
       {/* Desktop History Rail */}
       <aside
         aria-label={t.history}
@@ -792,12 +825,13 @@ export const SolverView: React.FC<SolverViewProps> = ({
                         role="tab"
                         aria-selected={active}
                         onClick={() => onModeChange(mId)}
-                        className={`min-h-[32px] px-2.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                        className={`min-h-[32px] px-2.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer inline-flex items-center gap-1 ${
                           active
                             ? 'bg-white dark:bg-[#0B110F] text-[#0B6E52] dark:text-[#34D399] shadow-xs'
                             : 'text-[#44564F] dark:text-[#A8B9B2] hover:text-[#0F1D18] dark:hover:text-[#EFF4F2]'
                         }`}
                       >
+                        <ModeIcon mode={mId} />
                         {t.modes[mId].label}
                       </button>
                     );
@@ -832,32 +866,6 @@ export const SolverView: React.FC<SolverViewProps> = ({
               </div>
             </div>
 
-            {/* Subject Filter Bar */}
-            <div
-              role="tablist"
-              aria-label={t.defaultSubjectLabel}
-              className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"
-            >
-              {SUBJECTS.map((subj) => {
-                const active = subject === subj.id;
-                return (
-                  <button
-                    key={subj.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => onSubjectChange(subj.id)}
-                    className={`min-h-[32px] px-3 py-1 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
-                      active
-                        ? 'bg-[#EAF6F1] dark:bg-[#0E2920] border-[#96CEB8] dark:border-[#1E614B] text-[#073B2C] dark:text-[#A7F3D0] font-semibold'
-                        : 'bg-transparent border-transparent text-[#44564F] dark:text-[#A8B9B2] hover:bg-[#E8EEEB] dark:hover:bg-[#15201C]'
-                    }`}
-                  >
-                    {subj.label[dialect]}
-                  </button>
-                );
-              })}
-            </div>
           </div>
         </div>
 
@@ -907,38 +915,29 @@ export const SolverView: React.FC<SolverViewProps> = ({
                   </span>
                 </button>
 
-                {/* Quick Samples for active subject */}
-                <div className="space-y-2.5">
-                  <div className="text-xs font-medium text-[#5E7169] dark:text-[#849890]">
-                    {t.quickSamples}
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {visibleStarters.map((item, idx) => (
-                      <button
-                        key={`${item.subject}-${idx}`}
-                        type="button"
-                        onClick={() =>
-                          void sendMessage(item.query[dialect], null, null, mode, item.subject)
-                        }
-                        className="group rounded-2xl border border-[#DCE3DF] dark:border-[#24332E] bg-white dark:bg-[#121B18] hover:border-[#0B6E52] dark:hover:border-[#16A377] p-4 text-start transition-colors cursor-pointer flex flex-col justify-between gap-2"
-                      >
-                        <div className="space-y-1">
-                          <div className="text-[11px] font-medium text-[#5E7169] dark:text-[#849890]">
-                            {SUBJECT_MAP[item.subject].label[dialect]}
-                          </div>
-                          <div className="text-sm font-semibold text-[#0F1D18] dark:text-[#EFF4F2] group-hover:text-[#0B6E52] dark:group-hover:text-[#34D399] transition-colors">
-                            {item.label[dialect]}
-                          </div>
-                        </div>
-                        {item.math && (
-                          <div className="text-sm text-[#35463F] dark:text-[#C4D2CC] overflow-x-auto no-scrollbar pt-0.5">
-                            <MathText text={item.math} />
-                          </div>
-                        )}
-                      </button>
-                    ))}
-                  </div>
+                {/* Quick input menu */}
+                <div className="grid grid-cols-3 gap-3">
+                  {[
+                    { label: dialect === 'badini' ? 'کامێرا' : 'کامێرا', Icon: Camera, tone: 'bg-[#4F46E5]', run: () => cameraInputRef.current?.click() },
+                    { label: 'وێنە', Icon: ImagePlus, tone: 'bg-[#D97706]', run: () => imageInputRef.current?.click() },
+                    { label: 'نووسین', Icon: PenLine, tone: 'bg-[#DB2777]', run: () => textareaRef.current?.focus() },
+                  ].map(({ label, Icon, tone, run }) => (
+                    <button
+                      key={label}
+                      type="button"
+                      onClick={run}
+                      disabled={!isOnline}
+                      className="rounded-2xl border border-[#DCE3DF] dark:border-[#24332E] bg-white dark:bg-[#121B18] p-3.5 flex flex-col items-center gap-2 shadow-sm active:scale-95 transition-transform cursor-pointer disabled:opacity-50"
+                    >
+                      <span className={`w-12 h-12 rounded-2xl text-white inline-flex items-center justify-center ${tone}`}>
+                        <Icon className="w-6 h-6" />
+                      </span>
+                      <span className="text-sm font-semibold">{label}</span>
+                    </button>
+                  ))}
                 </div>
+
+                <ContactCard />
               </div>
             </div>
           ) : (
@@ -967,7 +966,7 @@ export const SolverView: React.FC<SolverViewProps> = ({
                           />
                         )}
                         {msg.text && (
-                          <p className="text-[15px] leading-relaxed whitespace-pre-wrap break-words">
+                          <p dir={textDirection(msg.text)} className="text-[15px] leading-relaxed whitespace-pre-wrap break-words">
                             <MathText text={msg.text} />
                           </p>
                         )}
@@ -986,7 +985,7 @@ export const SolverView: React.FC<SolverViewProps> = ({
                 const isSaved = savedKeys.has(key);
                 const msgDialect = msg.dialect ?? dialect;
                 const msgT = UI_COPY[msgDialect];
-                const msgSubj = msg.subject ? SUBJECT_MAP[msg.subject]?.label[dialect] : null;
+                
 
                 return (
                   <article
@@ -1002,12 +1001,6 @@ export const SolverView: React.FC<SolverViewProps> = ({
                         <span className="font-semibold text-[#0F1D18] dark:text-[#EFF4F2]">
                           {msgT.solutionLabel}
                         </span>
-                        {msgSubj && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span>{msgSubj}</span>
-                          </>
-                        )}
                         <span aria-hidden="true">·</span>
                         <span>{msgT.modes[msg.mode ?? 'fani'].label}</span>
                       </div>
@@ -1234,13 +1227,24 @@ export const SolverView: React.FC<SolverViewProps> = ({
                     </button>
                   </div>
 
+                  {sourcePdf && (
+                    <button
+                      type="button"
+                      onClick={() => setPickerFile(sourcePdf)}
+                      className="w-full min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#4F46E5] text-white text-xs font-bold cursor-pointer"
+                    >
+                      <Files className="w-4 h-4" />
+                      هەڵبژاردنی لاپەڕەکان
+                    </button>
+                  )}
+
                   <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                     {t.pdfActions.map((act) => (
                       <button
                         key={act.id}
                         type="button"
                         disabled={!isOnline || isStreaming}
-                        onClick={() => void sendMessage(act.prompt, null, attachedPdf, mode, subject)}
+                        onClick={() => void sendMessage(act.prompt, null, attachedPdf, mode)}
                         className="min-h-[34px] px-3 py-1.5 rounded-lg border border-[#DCE3DF] dark:border-[#24332E] bg-white dark:bg-[#16211D] hover:border-[#0B6E52] dark:hover:border-[#16A377] text-xs font-medium text-[#0F1D18] dark:text-[#EFF4F2] whitespace-nowrap shrink-0 cursor-pointer transition-colors disabled:opacity-45"
                       >
                         {act.label}
@@ -1277,6 +1281,7 @@ export const SolverView: React.FC<SolverViewProps> = ({
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
                 rows={1}
+                dir={input ? textDirection(input) : 'rtl'}
                 placeholder={isOnline ? t.placeholderOnline : t.placeholderOffline}
                 disabled={!isOnline}
                 className="w-full resize-none bg-transparent px-2 py-1.5 text-[15px] leading-relaxed text-[#0F1D18] dark:text-[#EFF4F2] placeholder:text-[#6B7E76] dark:placeholder:text-[#738880] focus:outline-none max-h-36 disabled:opacity-60"

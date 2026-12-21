@@ -1,5 +1,15 @@
 import React, { useMemo } from 'react';
 import katex from 'katex';
+import { BookOpen, CheckCircle2, HelpCircle, Lightbulb, Zap } from 'lucide-react';
+
+/** Kurdish / Arabic lines go right-to-left, English and pure math lines left-to-right. */
+export function textDirection(text: string): 'rtl' | 'ltr' {
+  const plain = text.replace(/\$\$[\s\S]*?\$\$|\$[^$\n]*\$/g, ' ');
+  const arabic = (plain.match(/[\u0600-\u06FF\u0750-\u077F\uFB50-\uFEFF]/g) ?? []).length;
+  const latin = (plain.match(/[A-Za-z]/g) ?? []).length;
+  if (arabic === 0 && latin === 0) return /\$/.test(text) ? 'ltr' : 'rtl';
+  return arabic >= latin * 0.4 ? 'rtl' : 'ltr';
+}
 
 function renderKatexSafe(tex: string, displayMode: boolean): string {
   try {
@@ -128,46 +138,42 @@ export const MathText: React.FC<MathTextProps> = ({ text, className = '' }) => {
 };
 
 export interface ParsedSolution {
+  subjectName: string | null;
   trickName: string | null;
   bodyLines: string[];
   finalAnswer: string | null;
 }
 
+const SUBJECT_LINE = /^بابەت\s*[:：]\s*(.+)$/u;
+const TRICK_LINE = /^(?:فەن|فەنەکە|فێڵ|ڕێگا|ڕێگاکە|ڕێک)\s*[:：]\s*(.+)$/u;
+const ANSWER_LINE = /^«?(?:وەڵام(?:ی کۆتایی)?|بەرسڤ(?:ا دووماهیکێ)?)\s*[:：]\s*(.+?)»?$/u;
+const WHY_TRICK_LINE = /^(بۆچی(?: ئەم| ئەڤ)? ?فەنە?)\s*[:：]\s*(.*)$/u;
+const BECAUSE_LINE = /^(چونکە|چونکی|چونکێ|لەبەر ئەوەی|Because)\s*[:：]\s*(.*)$/iu;
+
+function plainLine(line: string): string {
+  return line.trim().replace(/\*\*/g, '').replace(/^#+\s*/, '').replace(/^[-•]\s+/, '');
+}
+
 export function parseSolutionText(raw: string): ParsedSolution {
   // Normalize lines while preserving display math blocks $$...$$ together
   const lines = raw.replace(/\r\n/g, '\n').split('\n');
-  let trickName: string | null = null;
-  let finalAnswer: string | null = null;
-  const bodyLines: string[] = [];
+  const subjects: string[] = [];
+  const tricks: string[] = [];
+  const answers: string[] = [];
+  for (const line of lines) {
+    const p = plainLine(line);
+    const s = p.match(SUBJECT_LINE);
+    const t = p.match(TRICK_LINE);
+    const a = p.match(ANSWER_LINE);
+    if (s) subjects.push(s[1].trim());
+    if (t) tricks.push(t[1].trim());
+    if (a) answers.push(a[1].trim());
+  }
 
+  const bodyLines: string[] = [];
   for (let i = 0; i < lines.length; i++) {
     const trimmed = lines[i].trim();
-    if (!trimmed) continue;
-
-    if (
-      !trickName &&
-      /^(?:\*\*)?(?:فەن|فەنەکە|فێڵ|ڕێگا|ڕێگاکە|ڕێک|بابەت)\s*[:：]\s*(.+?)(?:\*\*)?$/u.test(trimmed)
-    ) {
-      const m = trimmed.match(/^(?:\*\*)?(?:فەن|فەنەکە|فێڵ|ڕێگا|ڕێگاکە|ڕێک|بابەت)\s*[:：]\s*(.+?)(?:\*\*)?$/u);
-      if (m && m[1]) {
-        trickName = m[1].replace(/^\*\*|\*\*$/g, '').trim();
-        continue;
-      }
-    }
-
-    if (
-      /^(?:\*\*)?(?:«)?(?:وەڵام(?:ی کۆتایی)?|بەرسڤ(?:ا دووماهیکێ)?)\s*[:：]\s*(.+?)(?:»)?(?:\*\*)?$/u.test(
-        trimmed,
-      )
-    ) {
-      const m = trimmed.match(
-        /^(?:\*\*)?(?:«)?(?:وەڵام(?:ی کۆتایی)?|بەرسڤ(?:ا دووماهیکێ)?)\s*[:：]\s*(.+?)(?:»)?(?:\*\*)?$/u,
-      );
-      if (m && m[1]) {
-        finalAnswer = m[1].replace(/^\*\*|\*\*$/g, '').replace(/^«|»$/g, '').trim();
-        continue;
-      }
-    }
+    if (!trimmed || /^-{3,}$/.test(trimmed)) continue;
 
     // Merge multi-line $$ ... $$ display block into one string
     if (trimmed === '$$') {
@@ -185,7 +191,12 @@ export function parseSolutionText(raw: string): ParsedSolution {
     bodyLines.push(trimmed);
   }
 
-  return { trickName, bodyLines, finalAnswer };
+  return {
+    subjectName: subjects[0] ?? null,
+    trickName: tricks[0] ?? null,
+    bodyLines,
+    finalAnswer: answers[answers.length - 1] ?? null,
+  };
 }
 
 interface SolutionCardBodyProps {
@@ -194,73 +205,108 @@ interface SolutionCardBodyProps {
   finalAnswerLabel?: string;
 }
 
+interface CalloutProps {
+  tone: string;
+  icon: React.ReactNode;
+  label: string;
+  text: string;
+}
+
+const Callout: React.FC<CalloutProps> = ({ tone, icon, label, text }) => (
+  <div dir={textDirection(`${label} ${text}`)} className={`rounded-xl border px-3.5 py-2.5 flex items-start gap-2.5 ${tone}`}>
+    <span className="shrink-0 mt-1">{icon}</span>
+    <div className="min-w-0 flex-1">
+      <span className="font-bold me-1.5">{label}:</span>
+      <span className="text-[#1A2B24] dark:text-[#DCE6E1]">
+        <MathText text={text} />
+      </span>
+    </div>
+  </div>
+);
+
 export const SolutionCardBody: React.FC<SolutionCardBodyProps> = ({
   text,
-  methodLabel = 'ڕێگای شیکار',
-  finalAnswerLabel = 'وەڵامی کۆتایی',
+  methodLabel = 'فەن',
+  finalAnswerLabel = 'وەڵام',
 }) => {
   const parsed = useMemo(() => parseSolutionText(text), [text]);
 
   return (
-    <div className="space-y-3 text-[15px] leading-[1.75] text-[#1A2B24] dark:text-[#DCE6E1]">
-      {parsed.trickName && (
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#0B6E52] dark:text-[#34D399] font-medium">
-          <span>{methodLabel}</span>
-          <span aria-hidden="true" className="text-[#8FA39A] dark:text-[#4D635B]">
-            ·
-          </span>
-          <MathText text={parsed.trickName} className="text-[#0F1D18] dark:text-[#EFF4F2] font-semibold" />
-        </div>
-      )}
+    <div className="space-y-3 text-[15px] leading-[1.9] text-[#1A2B24] dark:text-[#DCE6E1]">
+      {parsed.bodyLines.map((line, idx) => {
+        const plain = plainLine(line);
+        let m: RegExpMatchArray | null;
 
-      {parsed.bodyLines.length > 0 && (
-        <div className="space-y-2.5">
-          {parsed.bodyLines.map((line, idx) => {
-            const numbered = line.match(/^(\d+|[٠-٩]+)[.)]\s+([\s\S]+)$/);
-            if (numbered) {
-              return (
-                <div key={idx} className="flex items-start gap-3">
-                  <span className="font-mono text-xs tabular-nums text-[#5E7169] dark:text-[#849890] pt-1.5 w-5 shrink-0 text-center">
-                    {numbered[1]}.
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <MathText text={numbered[2]} />
-                  </div>
-                </div>
-              );
-            }
-            const bulleted = line.match(/^[-•*]\s+([\s\S]+)$/);
-            if (bulleted) {
-              return (
-                <div key={idx} className="flex items-start gap-3">
-                  <span className="text-[#5E7169] dark:text-[#849890] pt-0.5 shrink-0" aria-hidden="true">
-                    –
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <MathText text={bulleted[1]} />
-                  </div>
-                </div>
-              );
-            }
-            return (
-              <div key={idx} className="min-w-0">
-                <MathText text={line} />
+        if ((m = plain.match(SUBJECT_LINE))) {
+          return (
+            <div key={idx} dir="rtl" className="flex pt-1">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#4F46E5] text-white px-3.5 py-1 text-xs font-bold">
+                <BookOpen className="w-3.5 h-3.5" />
+                {m[1]}
+              </span>
+            </div>
+          );
+        }
+        if ((m = plain.match(TRICK_LINE))) {
+          return (
+            <Callout key={idx} label={methodLabel} text={m[1]} icon={<Zap className="w-4 h-4" />}
+              tone="border-[#FCD34D] dark:border-[#7C5A0B] bg-[#FFF8E1] dark:bg-[#2B210A] text-[#8A5A00] dark:text-[#FCD34D]" />
+          );
+        }
+        if ((m = plain.match(WHY_TRICK_LINE))) {
+          return (
+            <Callout key={idx} label={m[1]} text={m[2]} icon={<Lightbulb className="w-4 h-4" />}
+              tone="border-[#BFDBFE] dark:border-[#1E3A5F] bg-[#EFF6FF] dark:bg-[#0D1B2E] text-[#1D4ED8] dark:text-[#93C5FD]" />
+          );
+        }
+        if ((m = plain.match(BECAUSE_LINE))) {
+          return (
+            <Callout key={idx} label={m[1]} text={m[2]} icon={<HelpCircle className="w-4 h-4" />}
+              tone="border-[#DDD6FE] dark:border-[#3B2A6B] bg-[#F5F3FF] dark:bg-[#1A1230] text-[#6D28D9] dark:text-[#C4B5FD]" />
+          );
+        }
+        if ((m = plain.match(ANSWER_LINE))) {
+          return (
+            <div key={idx} dir={textDirection(plain)} className="rounded-xl border-2 border-[#34D399] dark:border-[#1C4E3D] bg-[#E7F8F0] dark:bg-[#0E2920] px-4 py-3 flex flex-wrap items-center gap-2.5">
+              <CheckCircle2 className="w-5 h-5 shrink-0 text-[#0B8A64] dark:text-[#6EE7B7]" />
+              <span className="text-sm font-bold text-[#09523D] dark:text-[#6EE7B7]">{finalAnswerLabel}:</span>
+              <div className="text-base font-bold text-[#073B2C] dark:text-[#ECFDF5] min-w-0 overflow-x-auto">
+                <MathText text={m[1]} />
               </div>
-            );
-          })}
-        </div>
-      )}
+            </div>
+          );
+        }
 
-      {parsed.finalAnswer && (
-        <div className="mt-4 rounded-xl border border-[#B6DFCE] dark:border-[#1C4E3D] bg-[#EAF6F1] dark:bg-[#0E2920] px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-semibold text-[#09523D] dark:text-[#6EE7B7]">
-            {finalAnswerLabel}
-          </span>
-          <div className="text-base font-semibold text-[#073B2C] dark:text-[#ECFDF5] min-w-0 overflow-x-auto">
-            <MathText text={parsed.finalAnswer} />
+        const numbered = line.match(/^(\d+|[٠-٩]+)[.)]\s+([\s\S]+)$/);
+        if (numbered) {
+          return (
+            <div key={idx} dir={textDirection(numbered[2])} className="flex items-start gap-3">
+              <span className="mt-1 w-6 h-6 rounded-full bg-[#0B6E52] text-white text-xs font-bold inline-flex items-center justify-center shrink-0">
+                {numbered[1]}
+              </span>
+              <div className="min-w-0 flex-1">
+                <MathText text={numbered[2]} />
+              </div>
+            </div>
+          );
+        }
+        const bulleted = line.match(/^[-•*]\s+([\s\S]+)$/);
+        if (bulleted) {
+          return (
+            <div key={idx} dir={textDirection(bulleted[1])} className="flex items-start gap-3">
+              <span className="mt-3 w-1.5 h-1.5 rounded-full bg-[#0B6E52] shrink-0" aria-hidden="true" />
+              <div className="min-w-0 flex-1">
+                <MathText text={bulleted[1]} />
+              </div>
+            </div>
+          );
+        }
+        return (
+          <div key={idx} dir={textDirection(line)} className="min-w-0 text-start">
+            <MathText text={line.replace(/^#+\s*/, '')} />
           </div>
-        </div>
-      )}
+        );
+      })}
     </div>
   );
 };

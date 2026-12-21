@@ -29,7 +29,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
               ئەپەکە دامەزراوە
             </h3>
             <p className="text-sm text-[#1E5341] dark:text-[#A7F3D0] leading-relaxed">
-              تۆ ئێستا لە دۆخی ئەپی سەربەخۆدا (Standalone) شیکاری فەنی بەکاردەهێنیت. فەنەکان، تاقیکردنەوەکان و پاشەکەوتکراوەکان بەبێ ئینتەرنێتیش کار دەکەن.
+              تۆ ئێستا لە دۆخی ئەپی سەربەخۆدا (Standalone) زیرەک بەکاردەهێنیت. فەنەکان، تاقیکردنەوەکان و پاشەکەوتکراوەکان بەبێ ئینتەرنێتیش کار دەکەن.
             </p>
           </div>
         </div>
@@ -43,7 +43,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
             <BrandMark className="w-12 h-12 shrink-0" />
             <div className="min-w-0 space-y-1">
               <h3 className="text-base font-semibold text-[#0F1D18] dark:text-[#EFF4F2]">
-                دامەزراندنی شیکاری فەنی وەک ئەپ (PWA)
+                دامەزراندنی زیرەک وەک ئەپ (PWA)
               </h3>
               <p className="text-sm text-[#44564F] dark:text-[#A8B9B2] leading-relaxed">
                 بیکە سەر شاشەی سەرەکی مۆبایل یان کۆمپیوتەرەکەت بۆ کردنەوەی خێرا و دەستگەیشتن بە کتێبخانەی فەنەکان و پاشەکەوتکراوەکان بەبێ ئینتەرنێت.
@@ -138,7 +138,7 @@ const InstallGuideModal: React.FC<InstallGuideModalProps> = ({ isIOS, onClose })
           <div className="flex items-center gap-3">
             <BrandMark className="w-10 h-10 shrink-0" />
             <h3 id="install-guide-title" className="text-base font-semibold text-[#0F1D18] dark:text-[#EFF4F2]">
-              {isIOS ? 'دامەزراندن لە ئایفۆن و ئایپاد' : 'دامەزراندنی شیکاری فەنی'}
+              {isIOS ? 'دامەزراندن لە ئایفۆن و ئایپاد' : 'دامەزراندنی زیرەک'}
             </h3>
           </div>
           <button
