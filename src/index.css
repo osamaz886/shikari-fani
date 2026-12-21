@@ -1,0 +1,129 @@
+@import "katex/dist/katex.min.css";
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "IBM Plex Sans Arabic", "Vazirmatn", system-ui, sans-serif;
+  --font-sans: "Vazirmatn", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html.text-comfort-lg {
+    font-size: 17px;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  .dark body {
+    letter-spacing: 0.004em;
+  }
+}
+
+/* Subtle mathematical drafting-sheet grid for the solver welcome stage */
+.bg-drafting-grid {
+  background-image:
+    linear-gradient(to right, rgba(11, 110, 82, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(11, 110, 82, 0.07) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: radial-gradient(ellipse 80% 70% at 50% 35%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 35%, #000 35%, transparent 100%);
+}
+
+.dark .bg-drafting-grid {
+  background-image:
+    linear-gradient(to right, rgba(22, 163, 119, 0.09) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(22, 163, 119, 0.09) 1px, transparent 1px);
+}
+
+/* Ensure KaTeX math always renders strictly LTR inside RTL Kurdish Sorani text */
+.katex-inline-wrap {
+  direction: ltr;
+  unicode-bidi: isolate;
+  display: inline-block;
+  margin-inline: 0.14em;
+  vertical-align: baseline;
+}
+
+.katex-display-wrap {
+  direction: ltr;
+  unicode-bidi: isolate;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-block: 0.35rem;
+  max-width: 100%;
+  scrollbar-width: thin;
+}
+
+.katex-display-wrap .katex-display {
+  margin: 0.15rem 0;
+}
+
+.katex {
+  font-size: 1.06em;
+  direction: ltr;
+}
+
+/* Safe area bottom helper for mobile standalone PWAs */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Hide scrollbars cleanly where horizontal touch scrolling is used */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Gentle entrance animation */
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fadeSlideUp 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes typingBar {
+  0%, 100% {
+    opacity: 0.3;
+    transform: scaleY(0.6);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+.animate-typing-bar {
+  animation: typingBar 1s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up,
+  .animate-typing-bar {
+    animation: none;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}
