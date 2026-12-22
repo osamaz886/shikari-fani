@@ -174,3 +174,12 @@
     scroll-behavior: auto;
   }
 }
+
+/* PDF: print only the previewed solution */
+@media print {
+  html, body.pdf-open { height: auto !important; overflow: visible !important; background: #fff !important; }
+  body.pdf-open > *:not(.pdf-preview) { display: none !important; }
+  body.pdf-open .pdf-preview { position: static !important; overflow: visible !important; }
+  body.pdf-open .pdf-bar { display: none !important; }
+  body.pdf-open * { -webkit-print-color-adjust: exact; print-color-adjust: exact; animation: none !important; }
+}

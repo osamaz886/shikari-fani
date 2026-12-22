@@ -45,6 +45,8 @@ import { prepareImageForUpload, type PreparedImage } from '../utils/image';
 import { formatFileSize, preparePdfForUpload, type PreparedDocument } from '../utils/pdf';
 import { shareAppWithCard } from '../utils/shareCard';
 import { ContactCard } from './ContactCard';
+import { ImageCropper } from './ImageCropper';
+import { PdfPreview, type PdfPreviewData } from './PdfPreview';
 import { MathText, parseSolutionText, SolutionCardBody, textDirection } from './MathText';
 
 interface SolverViewProps {
@@ -136,6 +138,8 @@ export const SolverView: React.FC<SolverViewProps> = ({
   const [pickerFile, setPickerFile] = useState<File | null>(null);
   // Original PDF of the current attachment, so pages can be re-chosen
   const [sourcePdf, setSourcePdf] = useState<File | null>(null);
+  const [cropFile, setCropFile] = useState<File | null>(null);
+  const [pdfPreview, setPdfPreview] = useState<PdfPreviewData | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [keypadOpen, setKeypadOpen] = useState(false);
@@ -230,6 +234,18 @@ export const SolverView: React.FC<SolverViewProps> = ({
     });
   };
 
+  const attachImage = async (file: File) => {
+    setCropFile(null);
+    try {
+      const prepared = await prepareImageForUpload(file);
+      setAttachedImage(prepared);
+      setAttachedPdf(null);
+      textareaRef.current?.focus();
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : t.pdfReadError);
+    }
+  };
+
   const processIncomingFile = async (file: File) => {
     setUploadError(null);
     const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
@@ -237,11 +253,10 @@ export const SolverView: React.FC<SolverViewProps> = ({
       if (isPdf) {
         setSourcePdf(file);
         setPickerFile(file);
+      } else if (file.type.startsWith('image/')) {
+        setCropFile(file);
       } else {
-        const prepared = await prepareImageForUpload(file);
-        setAttachedImage(prepared);
-        setAttachedPdf(null);
-        textareaRef.current?.focus();
+        await attachImage(file);
       }
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : t.pdfReadError);
@@ -472,8 +487,8 @@ export const SolverView: React.FC<SolverViewProps> = ({
       if (!response.ok) {
         let errorText =
           lang === 'badini'
-            ? 'ببورە، کێشەیەک ل سێرڤەری چێبوو. هیڤیە دووبارە هەولبدە.'
-            : 'ببورە، کێشەیەک لە سێرڤەردا ڕوویدا. تکایە دووبارە هەوڵ بدەرەوە.';
+              ? 'بەرسڤ هێشتا ئامادە نینە. «دووبارە» دابگرە.'
+              : 'وەڵام هێشتا ئامادە نییە. «دووبارە» دابگرە.';
         try {
           const data = (await response.json()) as { error?: string };
           if (data.error) errorText = data.error;
@@ -488,8 +503,8 @@ export const SolverView: React.FC<SolverViewProps> = ({
         patchAssistant({
           text:
             lang === 'badini'
-              ? 'بەرسڤ ژ سێرڤەری نەگەهشت. هیڤیە دووبارە هەولبدە.'
-              : 'وەڵام لە سێرڤەرەوە بەردەست نەبوو. تکایە دووبارە هەوڵ بدەرەوە.',
+              ? 'بەرسڤ هێشتا ئامادە نینە. «دووبارە» دابگرە.'
+              : 'وەڵام هێشتا ئامادە نییە. «دووبارە» دابگرە.',
           error: true,
           streaming: false,
         });
@@ -525,8 +540,8 @@ export const SolverView: React.FC<SolverViewProps> = ({
                     text:
                       evt.error ||
                       (lang === 'badini'
-                        ? 'کێشەیەک د دەمێ شیکارکرنێ دا چێبوو.'
-                        : 'کێشەیەک لە کاتی شیکارکردندا ڕوویدا.'),
+              ? 'بەرسڤ هێشتا ئامادە نینە. «دووبارە» دابگرە.'
+              : 'وەڵام هێشتا ئامادە نییە. «دووبارە» دابگرە.'),
                     error: true,
                     streaming: false,
                   });
@@ -571,8 +586,8 @@ export const SolverView: React.FC<SolverViewProps> = ({
         patchAssistant({
           text:
             lang === 'badini'
-              ? 'پەیوەندی دگەل سێرڤەری نەهاتە کرن. هێلا ئینتەرنێتێ پشکنین بکە و دووبارە هەولبدە.'
-              : 'نەتوانرا پەیوەندی بە سێرڤەرەوە بکرێت. پشکنینی هێڵی ئینتەرنێتەکەت بکە و دووبارە هەوڵ بدەرەوە.',
+              ? 'بەرسڤ هێشتا ئامادە نینە. «دووبارە» دابگرە.'
+              : 'وەڵام هێشتا ئامادە نییە. «دووبارە» دابگرە.',
           error: true,
           streaming: false,
         });
@@ -878,6 +893,11 @@ export const SolverView: React.FC<SolverViewProps> = ({
           </div>
         </div>
       )}
+
+      {cropFile && (
+        <ImageCropper file={cropFile} onDone={(f) => void attachImage(f)} onCancel={() => setCropFile(null)} />
+      )}
+      {pdfPreview && <PdfPreview data={pdfPreview} onClose={() => setPdfPreview(null)} />}
 
       {pickerFile && (
         <Suspense fallback={null}>
@@ -1233,6 +1253,21 @@ export const SolverView: React.FC<SolverViewProps> = ({
                                 <span>{t.copy}</span>
                               </>
                             )}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPdfPreview({
+                                question: questionText,
+                                image: prevUser?.image?.previewUrl,
+                                answer: msg.text,
+                                dialect: msgDialect,
+                              })
+                            }
+                            className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#44564F] dark:text-[#A8B9B2] hover:bg-[#ECF1EE] dark:hover:bg-[#192521] transition-colors cursor-pointer"
+                          >
+                            <span>PDF</span>
                           </button>
 
                           <button

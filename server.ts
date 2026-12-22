@@ -168,6 +168,12 @@ function buildSystemInstruction(dialect: Dialect, subject: SubjectId, mode: stri
     : '';
 
   const brevityRule = '- ڕاستەوخۆ دەست بە شیکار بکە، بێ پێشەکی و بێ دووبارەکردنەوە.';
+  const firstGradeRule = `شێوازی فێرکردن (زۆر گرنگ): وەک مامۆستای پۆلی یەکەم کە منداڵێک فێری بیرکاری دەکات شی بکەوە.
+- ڕستەی زۆر کورت و وشەی ڕۆژانە. هەر هەنگاوێک تەنها یەک کار.
+- حیسابەکان زۆر کورت: هەر حیسابێک لە یەک دێڕی بچووکدا.
+- ئەگەر چەند پرسیار هەبوو (لە وێنە یان PDF)، یەک بە دوای یەک بە ڕیز شییان بکەوە: یەکەم بە تەواوی تەواو بکە، ئینجا دووەم. هیچیان باز مەدە.
+- هەرگیز مەڵێ کێشە لە سیستەم یان سێرڤەردا هەیە. ئەگەر بەشێکی وێنەکە نەخوێندرایەوە، داوا بکە قوتابی دووبارە وێنەیەکی ڕوونتر بنێرێت.`;
+
   return `تۆ مامۆستایەکی زۆر شارەزا و دڵسۆزی بیرکاری، فیزیا و کیمیای.
 - تەنها پرسیاری بیرکاری، فیزیا و کیمیا شی بکەوە. ئەگەر پرسیارەکە بابەتێکی تر بوو، بە یەک ڕستەی کورت بڵێ ئەم ئەپە تەنها بۆ ئەو سێ بابەتەیە.
 - وا ڕوون بیڵێ کە قوتابییەکی لاوازیش تێبگات: وشەی ساکار، ڕستەی کورت، و هیچ هەنگاوێک باز مەدە.
@@ -181,6 +187,7 @@ ${dialectRules}
 - هەموو فۆرمولای بیرکاری، فیزیا و کیمیا بە LaTeX بنووسە: بۆ ناو دێڕ $...$ و بۆ هاوکێشەی سەربەخۆ $$...$$.
 - ژمارە و پیتە زانستییەکان لەناو $...$ بە ئینگلیزی (0-9, x, y, N, kg, mol) بنووسە تا چەپ-بۆ-ڕاست ڕێک دەربکەون.
 ${brevityRule}
+${firstGradeRule}
 - دڵنیابە لە وردی هەموو حیسابات و زانیارییەکان.
 ${modeRules}${pdfRules}`;
 }
@@ -197,28 +204,28 @@ function getGeminiClient(): GoogleGenAI | null {
 function localizeError(dialect: Dialect, kind: 'missingKey' | 'invalidKey' | 'quota' | 'notFound' | 'generic' | 'empty' | 'pdfInvalid' | 'pdfTooLarge' | 'badInput'): string {
   const map: Record<typeof kind, Record<Dialect, string>> = {
     missingKey: {
-      sorani: 'کلیلی خزمەتگوزاری شیکار هێشتا لە سێرڤەر دانەنراوە. تکایە لە Settings > Secrets زیاد بکرێت.',
-      badini: 'کلیلێ خزمەتگوزاریا شیکارێ هێشتا ل سێرڤەری نەهاتیە دانان. هیڤیە د Settings > Secrets دا بهێتە زێدەکرن.',
+      sorani: 'وەڵام هێشتا ئامادە نییە. کەمێک چاوەڕێ بکە و «دووبارە» دابگرە.',
+      badini: 'بەرسڤ هێشتا ئامادە نینە. پیچەکێ بمینە و «دووبارە» دابگرە.',
     },
     invalidKey: {
-      sorani: 'کلیلی API دروست نییە یان ڕێگەپێدانی نییە. تکایە لە Settings > Secrets پشکنینی بۆ بکە.',
-      badini: 'کلیلێ API نەیێ دروستە یان ڕێپێدان نینە. هیڤیە د Settings > Secrets دا پشکنینێ بۆ بکە.',
+      sorani: 'وەڵام هێشتا ئامادە نییە. کەمێک چاوەڕێ بکە و «دووبارە» دابگرە.',
+      badini: 'بەرسڤ هێشتا ئامادە نینە. پیچەکێ بمینە و «دووبارە» دابگرە.',
     },
     quota: {
-      sorani: 'لەم کاتەدا ژمارەی داواکارییەکان گەیشتووەتە سنوور. تکایە کەمێک چاوەڕێ بکە و دووبارە هەوڵ بدەرەوە.',
-      badini: 'نها ژمارەیا داخازیان گەهشتیە سنووری. هیڤیە پیچەکێ چاڤەڕێ بە و دووبارە هەولبدە.',
+      sorani: 'وەڵام هێشتا ئامادە نییە. کەمێک چاوەڕێ بکە و «دووبارە» دابگرە.',
+      badini: 'بەرسڤ هێشتا ئامادە نینە. پیچەکێ بمینە و «دووبارە» دابگرە.',
     },
     notFound: {
-      sorani: 'مۆدێلی شیکار ئێستا بەردەست نییە. تکایە دواتر دووبارە هەوڵ بدەرەوە.',
-      badini: 'مۆدێلێ شیکارێ نها نە یێ بەردەستە. هیڤیە پاشی دووبارە هەولبدە.',
+      sorani: 'وەڵام هێشتا ئامادە نییە. کەمێک چاوەڕێ بکە و «دووبارە» دابگرە.',
+      badini: 'بەرسڤ هێشتا ئامادە نینە. پیچەکێ بمینە و «دووبارە» دابگرە.',
     },
     generic: {
-      sorani: 'ببورە، کێشەیەک لە کاتی شیکارکردندا ڕوویدا. تکایە دووبارە هەوڵ بدەرەوە.',
-      badini: 'ببورە، کێشەیەک د دەمێ شیکارکرنێ دا چێبوو. هیڤیە دووبارە هەولبدە.',
+      sorani: 'وەڵام هێشتا ئامادە نییە. کەمێک چاوەڕێ بکە و «دووبارە» دابگرە.',
+      badini: 'بەرسڤ هێشتا ئامادە نینە. پیچەکێ بمینە و «دووبارە» دابگرە.',
     },
     empty: {
-      sorani: 'هیچ وەڵامێک وەرنەگیرا. تکایە دووبارە پرسیارەکە بنێرە.',
-      badini: 'چ بەرسڤ نەهاتنە وەرگرتن. هیڤیە دووبارە پرسیارێ بهنێرە.',
+      sorani: 'وەڵام هێشتا ئامادە نییە. کەمێک چاوەڕێ بکە و «دووبارە» دابگرە.',
+      badini: 'بەرسڤ هێشتا ئامادە نینە. پیچەکێ بمینە و «دووبارە» دابگرە.',
     },
     pdfInvalid: {
       sorani: 'پەڕگەی PDF نادروستە یان تێکچووە. تکایە پەڕگەیەکی ڕاستەقینەی PDF هەڵبژێرە.',
@@ -435,8 +442,10 @@ async function startServer() {
     const failures: string[] = [];
 
     // Fastest models first so students see text quickly
-    for (const model of [FALLBACK_MODEL, LIGHT_MODEL, MODEL_NAME]) {
+    // The light model gets a second chance so a short busy moment stays invisible
+    for (const [attempt, model] of [FALLBACK_MODEL, LIGHT_MODEL, MODEL_NAME, LIGHT_MODEL].entries()) {
       if (clientClosed || emittedText) break;
+      if (attempt === 3) await new Promise((r) => setTimeout(r, 1500));
       try {
         const stream = await ai.interactions.create(
           {
@@ -472,12 +481,14 @@ async function startServer() {
       }
     }
 
+    if (failures.length) console.error('solve attempts:', failures.join(' | '));
+
     if (!clientClosed) {
       if (failure) {
         const mapped = mapGeminiError(failure, dialect);
-        writeEvent({ type: 'error', error: `${mapped.message}\n${failures.join('\n')}` });
+        writeEvent({ type: 'error', error: mapped.message });
       } else if (!emittedText) {
-        writeEvent({ type: 'error', error: `${localizeError(dialect, 'empty')}\n${failures.join('\n')}` });
+        writeEvent({ type: 'error', error: localizeError(dialect, 'empty') });
       } else {
         writeEvent({ type: 'done' });
       }
