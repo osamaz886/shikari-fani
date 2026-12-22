@@ -4,8 +4,8 @@ export interface PreparedImage {
   previewUrl: string;
 }
 
-const MAX_DIMENSION = 1600;
-const JPEG_QUALITY = 0.86;
+const MAX_DIMENSION = 1280;
+const JPEG_QUALITY = 0.82;
 
 export async function prepareImageForUpload(file: File): Promise<PreparedImage> {
   if (!file.type.startsWith('image/')) {

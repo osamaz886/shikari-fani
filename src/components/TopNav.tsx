@@ -1,5 +1,5 @@
-import React from 'react';
-import { PanelRight, Plus } from 'lucide-react';
+import React, { useState } from 'react';
+import { Check, PanelRight, Plus, Share2 } from 'lucide-react';
 import { UI_COPY } from '../data/i18n';
 import type { Dialect, TabId } from '../types';
 import { BrandMark } from './BrandMark';
@@ -17,6 +17,8 @@ interface TopNavProps {
   onInstall: () => Promise<boolean>;
 }
 
+const APP_URL = 'https://shikari-fani.vercel.app';
+
 const TAB_ORDER: TabId[] = ['solver', 'tricks', 'quiz', 'saved', 'settings'];
 
 export const TopNav: React.FC<TopNavProps> = ({
@@ -31,7 +33,34 @@ export const TopNav: React.FC<TopNavProps> = ({
   onInstall,
 }) => {
   const t = UI_COPY[dialect];
-  const showInstallInHeader = !isInstalled && (isInstallable || isIOS);
+  const showInstallInHeader = !isInstalled;
+  const [copied, setCopied] = useState(false);
+
+  const shareApp = async () => {
+    try {
+      if (typeof navigator.share === 'function') {
+        await navigator.share({ title: t.brand, url: APP_URL });
+      } else {
+        await navigator.clipboard.writeText(APP_URL);
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 2000);
+      }
+    } catch {
+      // the user closed the share sheet, or copying is not allowed
+    }
+  };
+
+  const shareButton = (
+    <button
+      type="button"
+      onClick={() => void shareApp()}
+      className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#0B6E52] dark:text-[#34D399] active:bg-[#ECF1EE] dark:active:bg-[#192521] cursor-pointer"
+      aria-label={t.shareButton}
+      title={t.shareButton}
+    >
+      {copied ? <Check className="w-5 h-5" /> : <Share2 className="w-5 h-5" />}
+    </button>
+  );
 
   return (
     <header className="shrink-0 z-30 border-b border-[#DCE3DF] dark:border-[#24332E] bg-white/90 dark:bg-[#0B110F]/90 backdrop-blur-md">
@@ -70,7 +99,8 @@ export const TopNav: React.FC<TopNavProps> = ({
           })}
         </nav>
 
-        <div className="flex items-center shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
+          {shareButton}
           {showInstallInHeader ? (
             <PWAInstallButton
               isInstallable={isInstallable}
@@ -97,7 +127,7 @@ export const TopNav: React.FC<TopNavProps> = ({
 
       {/* Compact Mobile Top Bar (48px) */}
       <div className="flex md:hidden items-center justify-between h-12 px-2.5">
-        <div className="w-11 flex items-center justify-start">
+        <div className="w-[88px] flex items-center justify-start">
           {activeTab === 'solver' ? (
             <button
               type="button"
@@ -118,7 +148,8 @@ export const TopNav: React.FC<TopNavProps> = ({
           {t.mobileTitle[activeTab]}
         </h1>
 
-        <div className="min-w-11 flex items-center justify-end">
+        <div className="min-w-[88px] flex items-center justify-end">
+          {shareButton}
           {showInstallInHeader ? (
             <PWAInstallButton
               isInstallable={isInstallable}

@@ -83,6 +83,9 @@ export interface UICopy {
   questionByPdf: string;
   followUpPdf: string;
   deleteChat: string;
+  deleteQuestion: string;
+  deleteQuestionTitle: string;
+  deleteQuestionConfirm: string;
   close: string;
   updateReady: string;
   updateNow: string;
@@ -163,6 +166,16 @@ export interface UICopy {
   no: string;
   aboutTitle: string;
   aboutBody: string;
+  // Share
+  shareTitle: string;
+  shareDesc: string;
+  shareButton: string;
+  sharePreparing: string;
+  shareCopyPost: string;
+  shareCopied: string;
+  shareDownloadImg: string;
+  shareFacebook: string;
+  shareHint: string;
   // Errors
   pdfWrongType: string;
   pdfTooLarge: string;
@@ -197,8 +210,8 @@ export const UI_COPY: Record<Dialect, UICopy> = {
     darkMode: 'دۆخی تاریک',
     modes: {
       fani: { label: 'خێرا', hint: 'کورتترین ڕێگای شیکار' },
-      wazari: { label: 'وزاری', hint: 'ستایلی هەڵبژاردنی پۆلی ١٢' },
-      detailed: { label: 'وردەکاری', hint: 'هەنگاو بە هەنگاو وەک کتێب' },
+      wazari: { label: 'وزاری', hint: 'ستایلی وزاری بە ڕوونکردنەوەی هەموو ژمارە و پیتێک' },
+      detailed: { label: 'وردەکاری', hint: 'هەموو ژمارە، پیت و هەنگاوێک بە وردی ڕوون دەکرێتەوە' },
     },
     solverKicker: 'مامۆستای زیرەکی تۆ',
     solverHeading: 'هەر پرسیارێکت هەیە بینێرە',
@@ -258,6 +271,9 @@ export const UI_COPY: Record<Dialect, UICopy> = {
     questionByPdf: 'شیکارکردنی پەڕگەی PDF',
     followUpPdf: 'پرسیاری زیاتر لەسەر ئەم PDF ـە بنووسە یان فەرمانێک هەڵبژێرە.',
     deleteChat: 'سڕینەوەی گفتوگۆ',
+    deleteQuestion: 'سڕینەوەی پرسیار',
+    deleteQuestionTitle: 'دڵنیایت لە سڕینەوە؟',
+    deleteQuestionConfirm: 'دەتەوێت ئەم پرسیارە و وەڵامەکەی بە یەکجاری بسڕیتەوە؟',
     close: 'داخستن',
     updateReady: 'وەشانی نوێی ئەپەکە ئامادەیە',
     updateNow: 'نوێکردنەوە',
@@ -338,6 +354,15 @@ export const UI_COPY: Record<Dialect, UICopy> = {
     aboutTitle: 'دەربارەی زیرەک',
     aboutBody:
       'تایبەتە بە بیرکاری، فیزیا و کیمیا، بە سۆرانی و بادینی. وێنە یان PDF بنێرە و بە سێ جۆر شیکاری وەربگرە: خێرا، وزاری و وردەکاری.',
+    shareTitle: 'بڵاوکردنەوە و شێرکردنی زیرەک',
+    shareDesc: 'دەق و وێنەکە پێکەوە بنێرە بۆ فیسبووک، تێلێگرام، واتسئەپ و تۆڕەکانی تر.',
+    shareButton: 'شێرکردن PWA',
+    sharePreparing: 'ئامادەکردنی وێنە...',
+    shareCopyPost: 'کۆپیکردنی دەق',
+    shareCopied: 'دەق کۆپی کرا',
+    shareDownloadImg: 'داگرتنی وێنە',
+    shareFacebook: 'بڵاوکردنەوە لە فیسبووک',
+    shareHint: 'دەتوانیت دەقەکە بگۆڕیت، پاشان دوگمەی شێرکردن دابگریت.',
     pdfWrongType: 'تکایە تەنها پەڕگەی PDF هەڵبژێرە.',
     pdfTooLarge: 'قەبارەی PDF زۆر گەورەیە. تکایە پەڕگەیەکی بچووکتر لە ٣ مێگابایت هەڵبژێرە.',
     pdfReadError: 'خوێندنەوەی پەڕگەی PDF سەرکەوتوو نەبوو.',
@@ -369,8 +394,8 @@ export const UI_COPY: Record<Dialect, UICopy> = {
     darkMode: 'دۆخێ تاری',
     modes: {
       fani: { label: 'بلەز', hint: 'کورتترین ڕێکا شیکارێ' },
-      wazari: { label: 'وەزاری', hint: 'ستایلێ هەلبژارتنێ یێ پۆلا ١٢' },
-      detailed: { label: 'ب وردی', hint: 'گاڤ ب گاڤ وەکی پەرتووکێ' },
+      wazari: { label: 'وەزاری', hint: 'ستایلێ وەزاری ب ڕۆهنکرنا هەمی ژمارە و پیتان' },
+      detailed: { label: 'ب وردی', hint: 'هەمی ژمارە، پیت و گاڤەک ب وردی دهێتە ڕۆهنکرن' },
     },
     solverKicker: 'مامۆستایێ تە یێ زیرەک',
     solverHeading: 'پرسیارێ بنڤیسە یان PDF باربکە',
@@ -430,6 +455,9 @@ export const UI_COPY: Record<Dialect, UICopy> = {
     questionByPdf: 'شیکارکرنا پەڕگەیا PDF',
     followUpPdf: 'پرسیارەکا دی ل سەر ڤێ PDF بنڤیسە یان فەرمانەکێ هەلبژێرە.',
     deleteChat: 'ژێبرنا گەنگەشێ',
+    deleteQuestion: 'ژێبرنا پرسیارێ',
+    deleteQuestionTitle: 'پشتڕاستی ژ ژێبرنێ؟',
+    deleteQuestionConfirm: 'دتەوێت ڤێ پرسیارێ و بەرسڤا وێ ب ئێکجاری ژێببەی؟',
     close: 'گرتن',
     updateReady: 'وەشانێ نوو یێ ئەپێ بەرهەڤە',
     updateNow: 'نووکرن',
@@ -510,6 +538,15 @@ export const UI_COPY: Record<Dialect, UICopy> = {
     aboutTitle: 'دەربارەی زیرەک',
     aboutBody:
       'تایبەتە ب بیرکاری، فیزیا و کیمیا، ب سۆرانی و بادینی. وێنە یان PDF بهنێرە و ب سێ جۆران شیکارێ وەربگرە: بلەز، وەزاری و ب وردی.',
+    shareTitle: 'بەلاڤکرن و شێرکرنا زیرەک',
+    shareDesc: 'دەق و وێنەی پێکڤە بهنێرە بۆ فیسبووک، تێلێگرام، واتسئەپ و تۆڕێن دی.',
+    shareButton: 'شێرکردن PWA',
+    sharePreparing: 'ئامادەکرنا وێنەی...',
+    shareCopyPost: 'کۆپیکرنا دەقی',
+    shareCopied: 'دەق هاتە کۆپیکرن',
+    shareDownloadImg: 'داگرتنا وێنەی',
+    shareFacebook: 'بەلاڤکرن ل فیسبووکێ',
+    shareHint: 'دشێی دەقی بگوهۆڕی، پاش دوگمەیا شێرکرنێ داگری.',
     pdfWrongType: 'هیڤیە بتنێ پەڕگەیا PDF هەلبژێرە.',
     pdfTooLarge: 'قەبارەیێ PDF گەلەک مەزنە. هیڤیە پەڕگەیەکا بچووکتر ژ ٣ مێگابایت هەلبژێرە.',
     pdfReadError: 'خاندنا پەڕگەیا PDF سەرکەفتی نەبوو.',

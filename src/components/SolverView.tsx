@@ -11,6 +11,7 @@ import {
   FileUp,
   Files,
   ImagePlus,
+  Loader2,
   MessageSquare,
   Moon,
   PanelRight,
@@ -21,6 +22,7 @@ import {
   Plus,
   RotateCcw,
   Search,
+  Share2,
   Sigma,
   Square,
   Sun,
@@ -41,6 +43,7 @@ import type {
 } from '../types';
 import { prepareImageForUpload, type PreparedImage } from '../utils/image';
 import { formatFileSize, preparePdfForUpload, type PreparedDocument } from '../utils/pdf';
+import { shareAppWithCard } from '../utils/shareCard';
 import { ContactCard } from './ContactCard';
 import { MathText, parseSolutionText, SolutionCardBody, textDirection } from './MathText';
 
@@ -139,6 +142,13 @@ export const SolverView: React.FC<SolverViewProps> = ({
   const [isStreaming, setIsStreaming] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [historySearch, setHistorySearch] = useState('');
+  const [shareBusy, setShareBusy] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<
+    | { kind: 'question'; sessionId: string; messageIds: string[] }
+    | { kind: 'session'; sessionId: string }
+    | null
+  >(null);
 
   const dragCounterRef = useRef(0);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -630,6 +640,46 @@ export const SolverView: React.FC<SolverViewProps> = ({
     void sendMessage(prevUser.text, null, null, prevUser.mode ?? mode);
   };
 
+  const handleConfirmDelete = () => {
+    if (!pendingDelete) return;
+    if (pendingDelete.kind === 'session') {
+      const sid = pendingDelete.sessionId;
+      onDeleteSession(sid);
+      setSessionPdfs((prev) => {
+        if (!(sid in prev)) return prev;
+        const next = { ...prev };
+        delete next[sid];
+        return next;
+      });
+      setPendingDelete(null);
+      return;
+    }
+
+    const { sessionId, messageIds } = pendingDelete;
+    const idSet = new Set(messageIds);
+    for (const id of messageIds) {
+      lastInputs.delete(id);
+    }
+    const target = sessions.find((s) => s.id === sessionId);
+    const remaining = target ? target.messages.filter((m) => !idSet.has(m.id)) : [];
+    if (remaining.length === 0) {
+      onDeleteSession(sessionId);
+      setSessionPdfs((prev) => {
+        if (!(sessionId in prev)) return prev;
+        const next = { ...prev };
+        delete next[sessionId];
+        return next;
+      });
+    } else {
+      onUpdateSessions((prev) =>
+        prev.map((s) =>
+          s.id === sessionId ? { ...s, messages: remaining, updatedAt: Date.now() } : s,
+        ),
+      );
+    }
+    setPendingDelete(null);
+  };
+
   const handleCopy = async (id: string, text: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -718,13 +768,7 @@ export const SolverView: React.FC<SolverViewProps> = ({
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    onDeleteSession(session.id);
-                    setSessionPdfs((prev) => {
-                      if (!(session.id in prev)) return prev;
-                      const next = { ...prev };
-                      delete next[session.id];
-                      return next;
-                    });
+                    setPendingDelete({ kind: 'session', sessionId: session.id });
                   }}
                   className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#5E7169] hover:text-[#992B24] dark:hover:text-[#FCA5A5] opacity-70 lg:opacity-0 lg:group-hover:opacity-100 focus:opacity-100 transition-opacity me-1 cursor-pointer"
                   aria-label={t.deleteChat}
@@ -739,6 +783,39 @@ export const SolverView: React.FC<SolverViewProps> = ({
 
       <div className="p-3 space-y-2 border-t border-[#DCE3DF] dark:border-[#24332E]">
         <ContactCard />
+        <button
+          type="button"
+          disabled={shareBusy}
+          onClick={async () => {
+            if (shareBusy) return;
+            setShareBusy(true);
+            try {
+              const result = await shareAppWithCard(dialect, t.brand);
+              if (result === 'copied') {
+                setShareCopied(true);
+                window.setTimeout(() => setShareCopied(false), 2200);
+              }
+            } finally {
+              setShareBusy(false);
+            }
+          }}
+          className="w-full min-h-[42px] flex items-center justify-between rounded-xl border border-[#DCE3DF] dark:border-[#24332E] bg-[#EAF6F1] dark:bg-[#0E2920] hover:border-[#0B6E52] dark:hover:border-[#16A377] px-3 text-xs font-semibold text-[#073B2C] dark:text-[#ECFDF5] transition-colors cursor-pointer disabled:opacity-60"
+        >
+          <span>
+            {shareBusy
+              ? t.sharePreparing
+              : shareCopied
+                ? t.shareCopied
+                : 'شێرکردن PWA'}
+          </span>
+          {shareBusy ? (
+            <Loader2 className="w-4 h-4 animate-spin" />
+          ) : shareCopied ? (
+            <Check className="w-4 h-4 text-[#0B6E52] dark:text-[#34D399]" />
+          ) : (
+            <Share2 className="w-4 h-4 text-[#0B6E52] dark:text-[#34D399]" />
+          )}
+        </button>
         <button
           type="button"
           onClick={onToggleTheme}
@@ -1017,8 +1094,14 @@ export const SolverView: React.FC<SolverViewProps> = ({
             <div className="max-w-3xl mx-auto w-full py-4 sm:py-6 space-y-5">
               {activeSession!.messages.map((msg, idx) => {
                 if (msg.role === 'user') {
+                  const nextMsg = activeSession!.messages[idx + 1];
+                  const pairIds =
+                    nextMsg && nextMsg.role === 'assistant' ? [msg.id, nextMsg.id] : [msg.id];
+                  const hasFinishedAnswer = Boolean(
+                    nextMsg && nextMsg.role === 'assistant' && !nextMsg.streaming && !nextMsg.error && nextMsg.text.trim(),
+                  );
                   return (
-                    <div key={msg.id} className="flex justify-start animate-fade-up">
+                    <div key={msg.id} className="flex justify-start items-start gap-2 animate-fade-up group">
                       <div className="max-w-[92%] sm:max-w-[80%] rounded-2xl bg-[#E8EEEB] dark:bg-[#182420] px-4 py-3 space-y-2.5 text-[#0F1D18] dark:text-[#EFF4F2]">
                         {msg.document && (
                           <div className="flex items-center gap-2.5 rounded-xl bg-white/80 dark:bg-[#101815] px-3 py-2 border border-[#DCE3DF] dark:border-[#24332E]">
@@ -1044,6 +1127,24 @@ export const SolverView: React.FC<SolverViewProps> = ({
                           </p>
                         )}
                       </div>
+                      {!hasFinishedAnswer && (
+                        <button
+                          type="button"
+                          disabled={isStreaming}
+                          onClick={() =>
+                            setPendingDelete({
+                              kind: 'question',
+                              sessionId: activeSession!.id,
+                              messageIds: pairIds,
+                            })
+                          }
+                          aria-label={t.deleteQuestion}
+                          title={t.deleteQuestion}
+                          className="mt-1 min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-xl text-[#849890] hover:text-[#992B24] dark:hover:text-[#FCA5A5] hover:bg-[#FDF0EF] dark:hover:bg-[#2C1312] transition-colors cursor-pointer shrink-0 disabled:opacity-40"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
                     </div>
                   );
                 }
@@ -1109,6 +1210,7 @@ export const SolverView: React.FC<SolverViewProps> = ({
                         text={msg.text}
                         methodLabel={msgT.methodLabel}
                         finalAnswerLabel={msgT.finalAnswerLabel}
+                        dialect={msgDialect}
                       />
                     )}
 
@@ -1165,6 +1267,21 @@ export const SolverView: React.FC<SolverViewProps> = ({
                                 <span>{t.save}</span>
                               </>
                             )}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPendingDelete({
+                                kind: 'question',
+                                sessionId: activeSession!.id,
+                                messageIds: prevUser ? [prevUser.id, msg.id] : [msg.id],
+                              })
+                            }
+                            className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#992B24] dark:text-[#FCA5A5] hover:bg-[#FDF0EF] dark:hover:bg-[#2C1312] transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>{t.deleteQuestion}</span>
                           </button>
                         </div>
 
@@ -1445,6 +1562,59 @@ export const SolverView: React.FC<SolverViewProps> = ({
           </div>
         </div>
       </section>
+
+      {/* Delete confirmation dialog */}
+      {pendingDelete && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-confirm-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
+          onClick={() => setPendingDelete(null)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl border border-[#DCE3DF] dark:border-[#24332E] bg-white dark:bg-[#121B18] p-5 shadow-xl space-y-4 animate-fade-up"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-[#FDF0EF] dark:bg-[#2C1312] text-[#992B24] dark:text-[#FCA5A5] inline-flex items-center justify-center shrink-0">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div className="space-y-1 min-w-0">
+                <h3
+                  id="delete-confirm-title"
+                  className="font-display text-base font-bold text-[#0F1D18] dark:text-[#EFF4F2]"
+                >
+                  {t.deleteQuestionTitle}
+                </h3>
+                <p className="text-xs leading-relaxed text-[#44564F] dark:text-[#A8B9B2]">
+                  {pendingDelete.kind === 'session'
+                    ? dialect === 'badini'
+                      ? 'پشتڕاستی ژ ژێبرنا ڤێ گەنگەشێ ب تەمام؟'
+                      : 'دڵنیایت لە سڕینەوەی تەواوی ئەم گفتوگۆیە؟'
+                    : t.deleteQuestionConfirm}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={handleConfirmDelete}
+                className="flex-1 min-h-[42px] rounded-xl bg-[#B91C1C] hover:bg-[#991B1B] text-white text-xs font-bold transition-colors cursor-pointer"
+              >
+                {t.confirmYes}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPendingDelete(null)}
+                className="flex-1 min-h-[42px] rounded-xl border border-[#DCE3DF] dark:border-[#24332E] bg-[#F8FAF9] dark:bg-[#16211D] text-xs font-semibold text-[#0F1D18] dark:text-[#EFF4F2] cursor-pointer"
+              >
+                {t.cancel}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

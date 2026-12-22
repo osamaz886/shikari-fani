@@ -1,10 +1,21 @@
 import React, { useState } from 'react';
-import { Monitor, Moon, Sun, Trash2, Wifi, WifiOff } from 'lucide-react';
+import {
+  Check,
+  Loader2,
+  Monitor,
+  Moon,
+  Share2,
+  Sun,
+  Trash2,
+  Wifi,
+  WifiOff,
+} from 'lucide-react';
 import { MATH_TRICKS, QUIZ_BANK } from '../data/curriculum';
 import { UI_COPY } from '../data/i18n';
 import { ContactCard } from './ContactCard';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import type { AppSettings, Dialect, SolveMode, ThemePreference } from '../types';
+import { shareAppWithCard } from '../utils/shareCard';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface SettingsViewProps {
@@ -38,6 +49,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const isOnline = useOnlineStatus();
   const [confirmClearHistory, setConfirmClearHistory] = useState(false);
   const [confirmResetQuiz, setConfirmResetQuiz] = useState(false);
+  const [shareBusy, setShareBusy] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
+
+  const handleShare = async () => {
+    if (shareBusy) return;
+    setShareBusy(true);
+    try {
+      const result = await shareAppWithCard(settings.dialect, t.brand);
+      if (result === 'copied') {
+        setShareCopied(true);
+        window.setTimeout(() => setShareCopied(false), 2200);
+      }
+    } finally {
+      setShareBusy(false);
+    }
+  };
 
   const themes: Array<{
     id: ThemePreference;
@@ -220,6 +247,69 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   />
                 </button>
               </div>
+            </section>
+
+            {/* Single-tap automatic Share App (image + text together) */}
+            <section className="rounded-2xl border border-[#DCE3DF] dark:border-[#24332E] bg-white dark:bg-[#121B18] p-5 sm:p-6 space-y-4">
+              <div className="space-y-1">
+                <h3 className="font-display text-base font-bold text-[#0F1D18] dark:text-[#EFF4F2] inline-flex items-center gap-2">
+                  <Share2 className="w-4 h-4 text-[#0B6E52] dark:text-[#34D399]" />
+                  {t.shareTitle}
+                </h3>
+                <p className="text-xs text-[#5E7169] dark:text-[#849890]">{t.shareDesc}</p>
+              </div>
+
+              <div className="relative rounded-2xl overflow-hidden border border-[#DCE3DF] dark:border-[#24332E] aspect-[16/9] bg-[#0B221B]">
+                <img
+                  src="/og-share.jpg"
+                  alt={t.brand}
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(6,20,16,0.72),rgba(6,20,16,0.12))] flex items-center justify-center p-4">
+                  <div className="rounded-2xl border border-[#34D399]/40 bg-[#071A15]/75 backdrop-blur-xs px-5 py-3.5 sm:px-7 sm:py-5 text-center space-y-1 max-w-[85%]">
+                    <div className="font-display text-2xl sm:text-4xl font-bold text-white leading-none">
+                      {t.brand}
+                    </div>
+                    <div className="text-[11px] sm:text-sm font-semibold text-[#A7F3D0]">
+                      {settings.dialect === 'badini'
+                        ? 'شیکارا بیرکاری، فیزیا و کیمیا'
+                        : 'شیکاری بیرکاری، فیزیا و کیمیا'}
+                    </div>
+                    <div className="text-[10px] sm:text-xs text-[#E2ECE8]">
+                      {settings.dialect === 'badini'
+                        ? 'نڤیسین · وێنە · PDF · ڕۆهنکرنا گاڤ ب گاڤ'
+                        : 'نووسین · وێنە · PDF · ڕوونکردنەوەی هەنگاو بە هەنگاو'}
+                    </div>
+                    <div dir="ltr" className="font-mono text-[10px] sm:text-[11px] font-semibold text-[#38BDF8] pt-0.5">
+                      shikari-fani.vercel.app
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={shareBusy}
+                onClick={() => void handleShare()}
+                className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#0B6E52] hover:bg-[#085841] dark:bg-[#16A377] dark:hover:bg-[#1CB988] text-white dark:text-[#052017] px-5 py-2.5 text-sm font-bold transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {shareBusy ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>{t.sharePreparing}</span>
+                  </>
+                ) : shareCopied ? (
+                  <>
+                    <Check className="w-4 h-4" />
+                    <span>{t.shareCopied}</span>
+                  </>
+                ) : (
+                  <>
+                    <Share2 className="w-4 h-4" />
+                    <span>{t.shareButton}</span>
+                  </>
+                )}
+              </button>
             </section>
           </div>
 

@@ -11,9 +11,17 @@ export function textDirection(text: string): 'rtl' | 'ltr' {
   return arabic >= latin * 0.4 ? 'rtl' : 'ltr';
 }
 
+/** Paint every variable x red, leaving commands such as \text{...} or \exp untouched. */
+export function colorX(tex: string): string {
+  return tex.replace(
+    /\\(?:text[a-z]*|mathrm|operatorname|begin|end)\s*\{[^{}]*\}|\\[a-zA-Z]+|x/g,
+    (token) => (token === 'x' ? '{\\textcolor{#E11D48}{x}}' : token),
+  );
+}
+
 function renderKatexSafe(tex: string, displayMode: boolean): string {
   try {
-    return katex.renderToString(tex.trim(), {
+    return katex.renderToString(colorX(tex.trim()), {
       displayMode,
       throwOnError: false,
       strict: 'ignore',
@@ -150,6 +158,7 @@ const LAW_LINE = /^(یاسا|ڕێسا|یاسایا)\s*[:：]\s*(.*)$/u;
 const SUBST_LINE = /^(جێگرتنەوە|دانان)\s*[:：]\s*(.*)$/u;
 const HOW_LINE = /^(چۆن|چاوا)\s*[:：]\s*(.*)$/u;
 const GIVEN_LINE = /^(دراوەکان|دراو|داواکراو|خواستی)\s*[:：]\s*(.*)$/u;
+const NUMBERS_LINE = /^(ژمارەکان)\s*[:：]\s*(.*)$/u;
 const NOTE_LINE = /^(ئاگادار بە|ئاگەهدار بە|دڵنیابوونەوە|پشتراستکرن)\s*[:：]\s*(.*)$/u;
 const ANSWER_LINE = /^«?(?:وەڵام(?:ی کۆتایی)?|بەرسڤ(?:ا دووماهیکێ)?)\s*[:：]\s*(.+?)»?$/u;
 const WHY_TRICK_LINE = /^(بۆچی(?: ئەم| ئەڤ)? ?فەنە?)\s*[:：]\s*(.*)$/u;
@@ -208,6 +217,7 @@ interface SolutionCardBodyProps {
   text: string;
   methodLabel?: string;
   finalAnswerLabel?: string;
+  dialect?: 'sorani' | 'badini';
 }
 
 interface CalloutProps {
@@ -229,14 +239,47 @@ const Callout: React.FC<CalloutProps> = ({ tone, icon, label, text }) => (
   </div>
 );
 
+const COLOR_LEGEND_ITEMS = {
+  sorani: [
+    { dot: 'bg-[#0284C7] dark:bg-[#38BDF8]', label: 'هاتوو لە پرسیار' },
+    { dot: 'bg-[#D97706] dark:bg-[#FBBF24]', label: 'گواستراوە / نیشانە گۆڕاو' },
+    { dot: 'bg-[#7C3AED] dark:bg-[#C084FC]', label: 'پیت / گۆڕاو' },
+    { dot: 'bg-[#059669] dark:bg-[#34D399]', label: 'ئەنجامی نوێ' },
+  ],
+  badini: [
+    { dot: 'bg-[#0284C7] dark:bg-[#38BDF8]', label: 'ژ پرسیارێ هاتی' },
+    { dot: 'bg-[#D97706] dark:bg-[#FBBF24]', label: 'ڤەگوهاستی / گوهۆڕی' },
+    { dot: 'bg-[#7C3AED] dark:bg-[#C084FC]', label: 'پیت / گۆڕاو' },
+    { dot: 'bg-[#059669] dark:bg-[#34D399]', label: 'ئەنجامێ نوو' },
+  ],
+};
+
 export const SolutionCardBody: React.FC<SolutionCardBodyProps> = ({
   text,
   finalAnswerLabel = 'وەڵام',
+  dialect = 'sorani',
 }) => {
   const parsed = useMemo(() => parseSolutionText(text), [text]);
+  const hasColors = useMemo(
+    () => /#(?:0284[Cc]7|[Dd]97706|7[Cc]3[Aa][Ee][Dd]|059669)/.test(text),
+    [text],
+  );
 
   return (
     <div className="space-y-3 text-[15px] leading-[1.9] text-[#1A2B24] dark:text-[#DCE6E1]">
+      {hasColors && (
+        <div
+          dir="rtl"
+          className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl bg-[#F4F7F5] dark:bg-[#0E1613] border border-[#E4EAE7] dark:border-[#202E29] px-3 py-2 text-[11px] font-medium text-[#44564F] dark:text-[#A8B9B2]"
+        >
+          {COLOR_LEGEND_ITEMS[dialect].map((item) => (
+            <span key={item.label} className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${item.dot}`} aria-hidden="true" />
+              <span>{item.label}</span>
+            </span>
+          ))}
+        </div>
+      )}
       {parsed.bodyLines.map((line, idx) => {
         const plain = plainLine(line);
         let m: RegExpMatchArray | null;
@@ -257,6 +300,20 @@ export const SolutionCardBody: React.FC<SolutionCardBodyProps> = ({
           return (
             <Callout key={idx} label={m[1]} text={m[2]} icon={<Scale className="w-4 h-4" />}
               tone="border-[#FCD34D] dark:border-[#7C5A0B] bg-[#FFF8E1] dark:bg-[#2B210A] text-[#8A5A00] dark:text-[#FCD34D]" />
+          );
+        }
+        if ((m = plain.match(NUMBERS_LINE))) {
+          return (
+            <div key={idx} dir="rtl" className="rounded-xl border border-[#7DD3FC] dark:border-[#075985] bg-[#F0F9FF] dark:bg-[#082033] px-3.5 py-2.5">
+              <div className="text-xs font-bold text-[#0369A1] dark:text-[#7DD3FC] mb-1.5">{m[1]}</div>
+              <div className="flex flex-wrap gap-2">
+                {m[2].split(/[؛;]/).map((n) => n.trim()).filter(Boolean).map((n, j) => (
+                  <span key={j} dir={textDirection(n)} className="rounded-lg bg-white dark:bg-[#0B110F] border border-[#BAE6FD] dark:border-[#0C4A6E] px-2.5 py-1">
+                    <MathText text={n} />
+                  </span>
+                ))}
+              </div>
+            </div>
           );
         }
         if ((m = plain.match(GIVEN_LINE))) {

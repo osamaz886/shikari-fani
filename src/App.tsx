@@ -31,7 +31,7 @@ function getInitialTab(): TabId {
 const DEFAULT_SETTINGS: AppSettings = {
   theme: 'system',
   fontSize: 'normal',
-  defaultMode: 'fani',
+  defaultMode: 'detailed',
   defaultSubject: 'general',
   dialect: 'sorani',
   showTimer: true,
@@ -76,7 +76,6 @@ export default function App() {
   );
   const [historyDrawerOpen, setHistoryDrawerOpen] = useState(false);
   const [pendingPrompt, setPendingPrompt] = useState<string | null>(null);
-  const [updateHandler, setUpdateHandler] = useState<(() => Promise<void>) | null>(null);
   const [isDark, setIsDark] = useState(false);
 
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
@@ -110,18 +109,6 @@ export default function App() {
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
-  }, []);
-
-  useEffect(() => {
-    const onUpdate = (e: Event) => {
-      const detail = (e as CustomEvent<{ updateSW?: (reload?: boolean) => Promise<void> }>).detail;
-      if (detail?.updateSW) {
-        const fn = detail.updateSW;
-        setUpdateHandler(() => () => fn(true));
-      }
-    };
-    window.addEventListener('pwa-update-available', onUpdate);
-    return () => window.removeEventListener('pwa-update-available', onUpdate);
   }, []);
 
   const handleSelectTab = useCallback((tab: TabId) => {
@@ -317,14 +304,7 @@ export default function App() {
 
       <BottomNav dialect={dialect} activeTab={activeTab} onSelectTab={handleSelectTab} />
 
-      <OfflineIndicator
-        dialect={dialect}
-        updateAvailable={Boolean(updateHandler)}
-        onUpdate={() => {
-          void updateHandler?.();
-        }}
-        onDismissUpdate={() => setUpdateHandler(null)}
-      />
+      <OfflineIndicator dialect={dialect} />
     </div>
   );
 }

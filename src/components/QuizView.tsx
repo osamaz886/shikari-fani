@@ -404,7 +404,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
                     <MathText text={currentQuestion.trickName} />
                   </span>
                 </div>
-                <p className="text-sm leading-relaxed text-[#1A2B24] dark:text-[#DCE6E1]">
+                <p className="text-sm leading-relaxed text-[#1A2B24] dark:text-[#DCE6E1] whitespace-pre-line">
                   <MathText text={currentQuestion.explanation} />
                 </p>
               </div>
