@@ -1,15 +1,25 @@
-import React, { useMemo, useState } from 'react';
-import { ArrowUpLeft, Bookmark, BookmarkCheck, ChevronDown, ChevronUp, Search } from 'lucide-react';
-import { CHAPTERS, CHAPTER_MAP, MATH_TRICKS } from '../data/curriculum';
-import { UI_COPY } from '../data/i18n';
-import type { ChapterId, Dialect } from '../types';
-import { MathText } from './MathText';
+import React, { useState } from 'react';
+import { ArrowUpLeft, Bookmark, BookmarkCheck, ChevronDown, ChevronUp, Compass } from 'lucide-react';
+import { CHAPTERS, MATH_TRICKS } from '../data/curriculum';
+import { GUIDE_RULES, GUIDE_SUBJECTS, MATH_BADINI, type GuideSubject } from '../data/guide';
+import type { ChapterId, Dialect, SubjectId } from '../types';
+import { MathText, textDirection } from './MathText';
 
 interface TricksLibraryViewProps {
   dialect: Dialect;
   bookmarkedTrickIds: string[];
   onToggleBookmarkTrick: (id: string) => void;
-  onPracticeInSolver: (query: string) => void;
+  onPracticeInSolver: (query: string, subject?: SubjectId) => void;
+}
+
+interface Card {
+  id: string;
+  title: string;
+  rule: string;
+  how: string;
+  example: string;
+  steps: string[];
+  practice: string;
 }
 
 export const TricksLibraryView: React.FC<TricksLibraryViewProps> = ({
@@ -18,223 +28,137 @@ export const TricksLibraryView: React.FC<TricksLibraryViewProps> = ({
   onToggleBookmarkTrick,
   onPracticeInSolver,
 }) => {
-  const t = UI_COPY[dialect];
-  const [selectedChapter, setSelectedChapter] = useState<'all' | ChapterId>('all');
-  const [search, setSearch] = useState('');
-  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const [subject, setSubject] = useState<GuideSubject>('math');
+  const [chapter, setChapter] = useState<'all' | ChapterId>('all');
+  const [openId, setOpenId] = useState<string | null>(null);
+  const badini = dialect === 'badini';
+  const practiceFor = (title: string, name: string) =>
+    badini
+      ? `پرسیارەکا ڕاهێنانێ ژ ${name} ل سەر «${title}» بدە و گاڤ ب گاڤ شیکار بکە.`
+      : `پرسیارێکی ڕاهێنانی ${name} لەسەر «${title}» بدە و هەنگاو بە هەنگاو شی بکەوە.`;
+  const name = GUIDE_SUBJECTS.find((s) => s.id === subject)!.label[dialect];
 
-  const bookmarkedSet = useMemo(() => new Set(bookmarkedTrickIds), [bookmarkedTrickIds]);
-
-  const filteredTricks = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return MATH_TRICKS.filter((trick) => {
-      if (selectedChapter !== 'all' && trick.chapter !== selectedChapter) return false;
-      if (!q) return true;
-      return (
-        trick.title.toLowerCase().includes(q) ||
-        trick.englishTag.toLowerCase().includes(q) ||
-        trick.whenToUse.toLowerCase().includes(q) ||
-        trick.formula.toLowerCase().includes(q)
-      );
-    });
-  }, [selectedChapter, search]);
-
-  const toggleExpand = (id: string) => {
-    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
+  const cards: Card[] =
+    subject === 'math'
+      ? MATH_TRICKS.filter((tr) => chapter === 'all' || tr.chapter === chapter).map((tr) => {
+          const title = badini && MATH_BADINI[tr.id] ? MATH_BADINI[tr.id][0] : tr.title.replace(/^فەنی /, '');
+          return {
+            id: tr.id,
+            title,
+            rule: tr.formula,
+            how: badini && MATH_BADINI[tr.id] ? MATH_BADINI[tr.id][1] : tr.whenToUse,
+            example: tr.examplePrompt,
+            steps: [...tr.exampleSteps, `${badini ? 'بەرسڤ' : 'وەڵام'}: ${tr.exampleAnswer}`],
+            practice: practiceFor(title, name),
+          };
+        })
+      : GUIDE_RULES.filter((r) => r.subject === subject).map((r) => ({
+          id: `${r.subject}-${r.title.sorani}`,
+          title: r.title[dialect],
+          rule: r.rule,
+          how: r.how[dialect],
+          example: r.example,
+          steps: r.steps.map((s) => s[dialect]),
+          practice: practiceFor(r.title[dialect], name),
+        }));
 
   return (
-    <div className="flex-1 overflow-y-auto">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-7">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-5">
-          <div className="space-y-2 max-w-2xl">
-            <p className="text-xs font-medium text-[#0B6E52] dark:text-[#34D399]">
-              {t.tricksKicker(MATH_TRICKS.length)}
-            </p>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#0F1D18] dark:text-[#EFF4F2]">
-              {t.tricksTitle}
-            </h2>
-            <p className="text-sm text-[#44564F] dark:text-[#A8B9B2] leading-relaxed">
-              {t.tricksDesc}
-            </p>
-          </div>
-
-          <div className="relative w-full md:w-72 shrink-0">
-            <Search className="w-4 h-4 text-[#5E7169] absolute top-1/2 -translate-y-1/2 start-3.5 pointer-events-none" />
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t.tricksSearch}
-              className="w-full min-h-[44px] rounded-xl border border-[#DCE3DF] dark:border-[#24332E] bg-white dark:bg-[#121B18] ps-10 pe-4 text-sm text-[#0F1D18] dark:text-[#EFF4F2] placeholder:text-[#5E7169] focus:outline-none focus:border-[#0B6E52] dark:focus:border-[#16A377]"
-            />
-          </div>
+    <div dir="rtl" className="flex-1 overflow-y-auto">
+      <div className="max-w-4xl mx-auto px-4 py-4 space-y-4">
+        <div className="flex items-center gap-2">
+          <Compass className="w-6 h-6 text-[#4F46E5]" />
+          <h2 className="font-display text-xl font-bold">{badini ? 'ڕێبەر' : 'ڕابەر'}</h2>
         </div>
 
-        <div
-          className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1"
-          role="tablist"
-          aria-label={t.allChapters}
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={selectedChapter === 'all'}
-            onClick={() => setSelectedChapter('all')}
-            className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
-              selectedChapter === 'all'
-                ? 'bg-[#0B6E52] dark:bg-[#16A377] text-white dark:text-[#052017] border-transparent'
-                : 'bg-white dark:bg-[#121B18] text-[#44564F] dark:text-[#A8B9B2] border-[#DCE3DF] dark:border-[#24332E] hover:border-[#0B6E52] dark:hover:border-[#16A377]'
-            }`}
-          >
-            {t.allChapters}
-          </button>
-          {CHAPTERS.map((ch) => {
-            const active = selectedChapter === ch.id;
-            return (
+        <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
+          {GUIDE_SUBJECTS.map(({ id, label, Icon, tone }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setSubject(id)}
+              aria-pressed={subject === id}
+              className={`rounded-2xl border-2 p-2 flex flex-col items-center gap-1.5 bg-white dark:bg-[#121B18] cursor-pointer active:scale-95 transition-transform ${
+                subject === id ? 'border-[#4F46E5]' : 'border-transparent'
+              }`}
+            >
+              <span className={`w-10 h-10 rounded-xl text-white inline-flex items-center justify-center ${tone}`}>
+                <Icon className="w-5 h-5" />
+              </span>
+              <span className="text-[11px] font-semibold">{label[dialect]}</span>
+            </button>
+          ))}
+        </div>
+
+        {subject === 'math' && (
+          <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+            {[{ id: 'all' as const, shortTitle: badini ? 'هەمی' : 'هەموو' }, ...CHAPTERS].map((ch) => (
               <button
                 key={ch.id}
                 type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setSelectedChapter(ch.id)}
-                className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
-                  active
-                    ? 'bg-[#0B6E52] dark:bg-[#16A377] text-white dark:text-[#052017] border-transparent'
-                    : 'bg-white dark:bg-[#121B18] text-[#44564F] dark:text-[#A8B9B2] border-[#DCE3DF] dark:border-[#24332E] hover:border-[#0B6E52] dark:hover:border-[#16A377]'
+                onClick={() => setChapter(ch.id)}
+                className={`min-h-[36px] px-3 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+                  chapter === ch.id ? 'bg-[#0B6E52] text-white' : 'bg-white dark:bg-[#121B18]'
                 }`}
               >
-                {ch.number}. {ch.shortTitle}
+                {ch.shortTitle}
               </button>
+            ))}
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {cards.map((card) => {
+            const marked = bookmarkedTrickIds.includes(card.id);
+            const open = openId === card.id;
+            return (
+              <article key={card.id} className="rounded-2xl border border-[#DCE3DF] dark:border-[#24332E] bg-white dark:bg-[#121B18] p-4 space-y-3 h-fit">
+                <div className="flex items-start justify-between gap-2">
+                  <h3 className="font-display text-base font-bold text-[#4F46E5] dark:text-[#A5B4FC]">
+                    <MathText text={card.title} />
+                  </h3>
+                  {subject === 'math' && (
+                    <button type="button" onClick={() => onToggleBookmarkTrick(card.id)} aria-label={badini ? 'هەلگرتن' : 'پاشەکەوت'} className="w-9 h-9 shrink-0 inline-flex items-center justify-center cursor-pointer text-[#0B6E52]">
+                      {marked ? <BookmarkCheck className="w-5 h-5" /> : <Bookmark className="w-5 h-5" />}
+                    </button>
+                  )}
+                </div>
+                <div dir={textDirection(card.rule)} className="rounded-xl bg-[#FFF8E1] dark:bg-[#2B210A] px-3 py-2 overflow-x-auto">
+                  <MathText text={card.rule} />
+                </div>
+                <p className="text-sm leading-relaxed">
+                  <MathText text={card.how} />
+                </p>
+
+                {open && (
+                  <div className="space-y-2 text-sm border-t border-[#ECF1EE] dark:border-[#1E2B26] pt-3">
+                    <div dir={textDirection(card.example)} className="font-semibold text-[#6D28D9] dark:text-[#C4B5FD]">
+                      <MathText text={card.example} />
+                    </div>
+                    {card.steps.map((step, i) => (
+                      <div key={i} dir={textDirection(step)} className="flex items-start gap-2">
+                        <span className="w-5 h-5 mt-0.5 rounded-full bg-[#0B6E52] text-white text-[11px] inline-flex items-center justify-center shrink-0">{i + 1}</span>
+                        <span className="min-w-0">
+                          <MathText text={step} />
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between gap-2">
+                  <button type="button" onClick={() => setOpenId(open ? null : card.id)} aria-expanded={open} className="min-h-[38px] inline-flex items-center gap-1 text-xs font-bold text-[#0B6E52] dark:text-[#34D399] cursor-pointer">
+                    {open ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                    {badini ? 'نموونە' : 'نموونە'}
+                  </button>
+                  <button type="button" onClick={() => onPracticeInSolver(card.practice, subject)} className="min-h-[38px] inline-flex items-center gap-1 rounded-lg bg-[#4F46E5] text-white px-3 text-xs font-bold cursor-pointer">
+                    {badini ? 'ڕاهێنان' : 'ڕاهێنان'}
+                    <ArrowUpLeft className="w-4 h-4" />
+                  </button>
+                </div>
+              </article>
             );
           })}
         </div>
-
-        {filteredTricks.length === 0 ? (
-          <div className="rounded-2xl border border-[#DCE3DF] dark:border-[#24332E] bg-white dark:bg-[#121B18] py-16 px-6 text-center space-y-2">
-            <p className="text-base font-semibold text-[#0F1D18] dark:text-[#EFF4F2]">
-              {t.tricksEmptyTitle}
-            </p>
-            <p className="text-sm text-[#5E7169] dark:text-[#849890]">{t.tricksEmptyDesc}</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
-            {filteredTricks.map((trick) => {
-              const chapter = CHAPTER_MAP[trick.chapter];
-              const isBookmarked = bookmarkedSet.has(trick.id);
-              const isExpanded = Boolean(expandedIds[trick.id]);
-
-              return (
-                <article
-                  key={trick.id}
-                  className="rounded-2xl border border-[#DCE3DF] dark:border-[#24332E] bg-white dark:bg-[#121B18] p-5 sm:p-6 flex flex-col justify-between gap-4"
-                >
-                  <div className="space-y-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="space-y-1 min-w-0">
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#5E7169] dark:text-[#849890]">
-                          <span>
-                            {chapter.number} · {chapter.shortTitle}
-                          </span>
-                          <span aria-hidden="true">/</span>
-                          <span dir="ltr" className="font-mono text-[11px]">
-                            {trick.englishTag}
-                          </span>
-                        </div>
-                        <h3 className="font-display text-base sm:text-[17px] font-bold text-[#0F1D18] dark:text-[#EFF4F2] leading-snug">
-                          <MathText text={trick.title} />
-                        </h3>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => onToggleBookmarkTrick(trick.id)}
-                        aria-label={isBookmarked ? t.saved : t.save}
-                        aria-pressed={isBookmarked}
-                        className={`min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl transition-colors shrink-0 cursor-pointer ${
-                          isBookmarked
-                            ? 'bg-[#EAF6F1] dark:bg-[#0E2920] text-[#0B6E52] dark:text-[#34D399]'
-                            : 'text-[#5E7169] hover:bg-[#ECF1EE] dark:hover:bg-[#192521]'
-                        }`}
-                      >
-                        {isBookmarked ? (
-                          <BookmarkCheck className="w-4 h-4" />
-                        ) : (
-                          <Bookmark className="w-4 h-4" />
-                        )}
-                      </button>
-                    </div>
-
-                    <div className="rounded-xl bg-[#F4F7F5] dark:bg-[#0D1412] px-4 py-3 text-[#0F1D18] dark:text-[#EFF4F2] overflow-x-auto">
-                      <MathText text={trick.formula} />
-                    </div>
-
-                    <p className="text-sm leading-relaxed text-[#35463F] dark:text-[#C4D2CC]">
-                      <MathText text={trick.whenToUse} />
-                    </p>
-
-                    {isExpanded && (
-                      <div className="pt-3 border-t border-[#ECF1EE] dark:border-[#1E2B26] space-y-2.5 text-sm animate-fade-up">
-                        <div className="text-xs font-semibold text-[#5E7169] dark:text-[#849890]">
-                          {t.exampleLabel}{' '}
-                          <MathText
-                            text={trick.examplePrompt}
-                            className="text-[#0F1D18] dark:text-[#EFF4F2] font-medium"
-                          />
-                        </div>
-                        <ol className="space-y-1.5 text-[#35463F] dark:text-[#C4D2CC]">
-                          {trick.exampleSteps.map((step, i) => (
-                            <li key={i} className="flex items-start gap-2.5">
-                              <span className="font-mono text-xs tabular-nums text-[#5E7169] pt-0.5 shrink-0">
-                                {i + 1}.
-                              </span>
-                              <span>
-                                <MathText text={step} />
-                              </span>
-                            </li>
-                          ))}
-                        </ol>
-                        <div className="rounded-xl bg-[#EAF6F1] dark:bg-[#0E2920] px-3.5 py-2 flex items-center justify-between gap-2 text-xs">
-                          <span className="font-semibold text-[#09523D] dark:text-[#6EE7B7]">
-                            {t.answerLabel}
-                          </span>
-                          <span className="font-semibold text-sm text-[#073B2C] dark:text-[#ECFDF5]">
-                            <MathText text={trick.exampleAnswer} />
-                          </span>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="pt-3 border-t border-[#ECF1EE] dark:border-[#1E2B26] flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() => toggleExpand(trick.id)}
-                      aria-expanded={isExpanded}
-                      className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#0B6E52] dark:text-[#34D399] hover:bg-[#EAF6F1] dark:hover:bg-[#0E2920] transition-colors cursor-pointer"
-                    >
-                      <span>{isExpanded ? t.hideExample : t.showExample}</span>
-                      {isExpanded ? (
-                        <ChevronUp className="w-4 h-4" />
-                      ) : (
-                        <ChevronDown className="w-4 h-4" />
-                      )}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => onPracticeInSolver(trick.practiceQuery)}
-                      className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#44564F] dark:text-[#A8B9B2] hover:text-[#0F1D18] dark:hover:text-[#EFF4F2] hover:bg-[#ECF1EE] dark:hover:bg-[#192521] transition-colors cursor-pointer"
-                    >
-                      <span>{t.tryInSolver}</span>
-                      <ArrowUpLeft className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
       </div>
     </div>
   );

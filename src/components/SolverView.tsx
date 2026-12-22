@@ -40,7 +40,7 @@ import type {
   SubjectId,
 } from '../types';
 import { prepareImageForUpload, type PreparedImage } from '../utils/image';
-import { formatFileSize, MAX_PDF_BYTES, preparePdfForUpload, type PreparedDocument } from '../utils/pdf';
+import { formatFileSize, preparePdfForUpload, type PreparedDocument } from '../utils/pdf';
 import { ContactCard } from './ContactCard';
 import { MathText, parseSolutionText, SolutionCardBody, textDirection } from './MathText';
 
@@ -70,6 +70,9 @@ interface SolverViewProps {
 
 // Loaded only when needed, so the app itself stays fast
 const PdfPagePicker = lazy(() => import('./PdfPagePicker'));
+
+// Inputs of each answer, so it can be solved again in another mode or dialect
+const lastInputs = new Map<string, { image: PreparedImage | null; doc: PreparedDocument | null }>();
 
 const MODE_ORDER: SolveMode[] = ['fani', 'wazari', 'detailed'];
 
@@ -223,18 +226,7 @@ export const SolverView: React.FC<SolverViewProps> = ({
     try {
       if (isPdf) {
         setSourcePdf(file);
-        if (file.size > MAX_PDF_BYTES) {
-          setPickerFile(file);
-          return;
-        }
-        const prepared = await preparePdfForUpload(file, {
-          wrongType: t.pdfWrongType,
-          tooLarge: t.pdfTooLarge,
-          readError: t.pdfReadError,
-        });
-        setAttachedPdf(prepared);
-        setAttachedImage(null);
-        textareaRef.current?.focus();
+        setPickerFile(file);
       } else {
         const prepared = await prepareImageForUpload(file);
         setAttachedImage(prepared);
@@ -304,8 +296,10 @@ export const SolverView: React.FC<SolverViewProps> = ({
     overrideImage?: PreparedImage | null,
     overridePdf?: PreparedDocument | null,
     overrideMode?: SolveMode,
+    redo?: { msgId: string; dialect: Dialect },
   ) => {
     if (isStreaming) return;
+    const lang = redo?.dialect ?? dialect;
     const text = (overrideText !== undefined ? overrideText : input).trim();
     const img = overrideImage !== undefined ? overrideImage : attachedImage;
     const newPdf = overridePdf !== undefined ? overridePdf : attachedPdf;
@@ -314,10 +308,10 @@ export const SolverView: React.FC<SolverViewProps> = ({
     const activeSubject: SubjectId = 'general';
 
     // Reuse session PDF on follow-up questions if user didn't attach a fresh image/pdf
-    const docToSend: PreparedDocument | null = newPdf ?? (!img ? activeSessionPdf : null);
+    const docToSend: PreparedDocument | null = newPdf ?? (!img && !redo ? activeSessionPdf : null);
     const displayDoc = newPdf ?? null;
 
-    if (!text && !img && !newPdf) return;
+    if (!text && !img && !newPdf && !redo) return;
     if (!isOnline) {
       setUploadError(t.offlineSolveError);
       return;
@@ -336,21 +330,23 @@ export const SolverView: React.FC<SolverViewProps> = ({
       text,
       mode: activeMode,
       subject: activeSubject,
-      dialect,
+      dialect: lang,
       image: img ? { mimeType: img.mimeType, previewUrl: img.previewUrl } : undefined,
       document: displayDoc
         ? { name: displayDoc.name, size: displayDoc.size, mimeType: displayDoc.mimeType }
         : undefined,
       createdAt: now,
     };
-    const assistantMsgId = `a-${now + 1}`;
+    const assistantMsgId = redo?.msgId ?? `a-${now + 1}`;
+    lastInputs.set(assistantMsgId, { image: img, doc: docToSend });
+    const variantKey = `${activeMode}|${lang}`;
     const assistantPlaceholder: ChatMessage = {
       id: assistantMsgId,
       role: 'assistant',
       text: '',
       mode: activeMode,
       subject: activeSubject,
-      dialect,
+      dialect: lang,
       createdAt: now + 1,
       streaming: true,
     };
@@ -358,6 +354,7 @@ export const SolverView: React.FC<SolverViewProps> = ({
     let targetSessionId = activeSessionId;
     const priorHistory: Array<{ role: 'user' | 'assistant'; text: string }> = activeSession
       ? activeSession.messages
+          .slice(0, redo ? Math.max(0, activeSession.messages.findIndex((m) => m.id === redo.msgId) - 1) : undefined)
           .filter((m) => !m.error && !m.streaming && m.text.trim())
           .slice(-8)
           .map((m) => ({ role: m.role, text: m.text }))
@@ -365,14 +362,32 @@ export const SolverView: React.FC<SolverViewProps> = ({
 
     const fallbackTitle = displayDoc ? displayDoc.name : img ? t.questionByImage : t.newQuestion;
 
-    if (!targetSessionId || !activeSession) {
+    if (redo && targetSessionId) {
+      const sid = targetSessionId;
+      onUpdateSessions((prev) =>
+        prev.map((s) =>
+          s.id === sid
+            ? {
+                ...s,
+                mode: activeMode,
+                dialect: lang,
+                messages: s.messages.map((m) =>
+                  m.id === redo.msgId
+                    ? { ...m, text: '', error: false, streaming: true, mode: activeMode, dialect: lang }
+                    : m,
+                ),
+              }
+            : s,
+        ),
+      );
+    } else if (!targetSessionId || !activeSession) {
       targetSessionId = `s-${now}`;
       const newSession: ChatSession = {
         id: targetSessionId,
         title: makeTitle(text, fallbackTitle),
         mode: activeMode,
         subject: activeSubject,
-        dialect,
+        dialect: lang,
         messages: [userMsg, assistantPlaceholder],
         updatedAt: now,
       };
@@ -387,7 +402,7 @@ export const SolverView: React.FC<SolverViewProps> = ({
                 ...s,
                 mode: activeMode,
                 subject: activeSubject,
-                dialect,
+                dialect: lang,
                 title: s.messages.length === 0 ? makeTitle(text, fallbackTitle) : s.title,
                 messages: [...s.messages, userMsg, assistantPlaceholder],
                 updatedAt: now,
@@ -430,7 +445,7 @@ export const SolverView: React.FC<SolverViewProps> = ({
           message: text,
           mode: activeMode,
           subject: activeSubject,
-          dialect,
+          dialect: lang,
           image: img ? { mimeType: img.mimeType, data: img.base64 } : null,
           document: docToSend
             ? {
@@ -446,7 +461,7 @@ export const SolverView: React.FC<SolverViewProps> = ({
 
       if (!response.ok) {
         let errorText =
-          dialect === 'badini'
+          lang === 'badini'
             ? 'ببورە، کێشەیەک ل سێرڤەری چێبوو. هیڤیە دووبارە هەولبدە.'
             : 'ببورە، کێشەیەک لە سێرڤەردا ڕوویدا. تکایە دووبارە هەوڵ بدەرەوە.';
         try {
@@ -462,7 +477,7 @@ export const SolverView: React.FC<SolverViewProps> = ({
       if (!response.body) {
         patchAssistant({
           text:
-            dialect === 'badini'
+            lang === 'badini'
               ? 'بەرسڤ ژ سێرڤەری نەگەهشت. هیڤیە دووبارە هەولبدە.'
               : 'وەڵام لە سێرڤەرەوە بەردەست نەبوو. تکایە دووبارە هەوڵ بدەرەوە.',
           error: true,
@@ -499,14 +514,18 @@ export const SolverView: React.FC<SolverViewProps> = ({
                   patchAssistant({
                     text:
                       evt.error ||
-                      (dialect === 'badini'
+                      (lang === 'badini'
                         ? 'کێشەیەک د دەمێ شیکارکرنێ دا چێبوو.'
                         : 'کێشەیەک لە کاتی شیکارکردندا ڕوویدا.'),
                     error: true,
                     streaming: false,
                   });
                 } else if (evt.type === 'done') {
-                  patchAssistant({ streaming: false });
+                  patchAssistant((prev) => ({
+                    ...prev,
+                    streaming: false,
+                    variants: { ...prev.variants, [variantKey]: prev.text },
+                  }));
                 }
               } catch {
                 // ignore malformed frame
@@ -524,7 +543,7 @@ export const SolverView: React.FC<SolverViewProps> = ({
           error: prev.text.trim() ? false : true,
           text:
             prev.text.trim() ||
-            (dialect === 'badini'
+            (lang === 'badini'
               ? 'چ بەرسڤ نەهاتنە وەرگرتن. هیڤیە دووبارە هەولبدە.'
               : 'هیچ وەڵامێک وەرنەگیرا. تکایە دووبارە هەوڵ بدەرەوە.'),
         }));
@@ -536,12 +555,12 @@ export const SolverView: React.FC<SolverViewProps> = ({
           streaming: false,
           text:
             prev.text.trim() ||
-            (dialect === 'badini' ? 'شیکارکرن هاتە ڕاگرتن.' : 'شیکارکردنەکە ڕاگیرا.'),
+            (lang === 'badini' ? 'شیکارکرن هاتە ڕاگرتن.' : 'شیکارکردنەکە ڕاگیرا.'),
         }));
       } else {
         patchAssistant({
           text:
-            dialect === 'badini'
+            lang === 'badini'
               ? 'پەیوەندی دگەل سێرڤەری نەهاتە کرن. هێلا ئینتەرنێتێ پشکنین بکە و دووبارە هەولبدە.'
               : 'نەتوانرا پەیوەندی بە سێرڤەرەوە بکرێت. پشکنینی هێڵی ئینتەرنێتەکەت بکە و دووبارە هەوڵ بدەرەوە.',
           error: true,
@@ -552,6 +571,54 @@ export const SolverView: React.FC<SolverViewProps> = ({
       setIsStreaming(false);
       abortRef.current = null;
     }
+  };
+
+  /** Mode or dialect tapped: show the current question's answer in that form right away */
+  const switchAnswer = (nextMode: SolveMode, nextDialect: Dialect) => {
+    if (isStreaming || !activeSession) return;
+    const messages = activeSession.messages;
+    const last = messages[messages.length - 1];
+    if (!last || last.role !== 'assistant') return;
+    if (!last.error && last.mode === nextMode && last.dialect === nextDialect) return;
+
+    const sid = activeSession.id;
+    const cached = last.variants?.[`${nextMode}|${nextDialect}`];
+    if (cached) {
+      onUpdateSessions((prev) =>
+        prev.map((s) =>
+          s.id === sid
+            ? {
+                ...s,
+                mode: nextMode,
+                dialect: nextDialect,
+                messages: s.messages.map((m) =>
+                  m.id === last.id ? { ...m, text: cached, error: false, mode: nextMode, dialect: nextDialect } : m,
+                ),
+              }
+            : s,
+        ),
+      );
+      return;
+    }
+
+    const question = messages[messages.length - 2];
+    if (!question) return;
+    const stored = lastInputs.get(last.id);
+    // After a reload the files are gone: a photo can be recovered from its preview, a PDF cannot
+    const preview = question.image?.previewUrl;
+    const image =
+      stored?.image ??
+      (preview?.startsWith('data:')
+        ? { mimeType: question.image!.mimeType, previewUrl: preview, base64: preview.split(',')[1] }
+        : null);
+    const doc = stored?.doc ?? sessionPdfs[sid] ?? null;
+    if ((question.document && !doc) || (question.image && !image)) {
+      setUploadError(
+        nextDialect === 'badini' ? 'پەڕگەیێ دووبارە بار بکە.' : 'تکایە فایلەکە دووبارە بار بکە.',
+      );
+      return;
+    }
+    void sendMessage(question.text, image, doc, nextMode, { msgId: last.id, dialect: nextDialect });
   };
 
   const handleRetry = (msgIndex: number) => {
@@ -670,7 +737,8 @@ export const SolverView: React.FC<SolverViewProps> = ({
         )}
       </div>
 
-      <div className="p-3 border-t border-[#DCE3DF] dark:border-[#24332E]">
+      <div className="p-3 space-y-2 border-t border-[#DCE3DF] dark:border-[#24332E]">
+        <ContactCard />
         <button
           type="button"
           onClick={onToggleTheme}
@@ -738,6 +806,7 @@ export const SolverView: React.FC<SolverViewProps> = ({
         <Suspense fallback={null}>
           <PdfPagePicker
             file={pickerFile}
+            dialect={dialect}
             onCancel={() => setPickerFile(null)}
             onDone={async (chosen) => {
               setPickerFile(null);
@@ -824,7 +893,10 @@ export const SolverView: React.FC<SolverViewProps> = ({
                         type="button"
                         role="tab"
                         aria-selected={active}
-                        onClick={() => onModeChange(mId)}
+                        onClick={() => {
+                          onModeChange(mId);
+                          switchAnswer(mId, dialect);
+                        }}
                         className={`min-h-[32px] px-2.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer inline-flex items-center gap-1 ${
                           active
                             ? 'bg-white dark:bg-[#0B110F] text-[#0B6E52] dark:text-[#34D399] shadow-xs'
@@ -851,7 +923,10 @@ export const SolverView: React.FC<SolverViewProps> = ({
                     <button
                       key={d}
                       type="button"
-                      onClick={() => onDialectChange(d)}
+                      onClick={() => {
+                        onDialectChange(d);
+                        switchAnswer(mode, d);
+                      }}
                       aria-pressed={active}
                       className={`min-h-[32px] px-2.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                         active
@@ -936,8 +1011,6 @@ export const SolverView: React.FC<SolverViewProps> = ({
                     </button>
                   ))}
                 </div>
-
-                <ContactCard />
               </div>
             </div>
           ) : (

@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import katex from 'katex';
-import { BookOpen, CheckCircle2, HelpCircle, Lightbulb, Zap } from 'lucide-react';
+import { BookOpen, CheckCircle2, HelpCircle, Lightbulb, Replace, Scale } from 'lucide-react';
 
 /** Kurdish / Arabic lines go right-to-left, English and pure math lines left-to-right. */
 export function textDirection(text: string): 'rtl' | 'ltr' {
@@ -146,6 +146,9 @@ export interface ParsedSolution {
 
 const SUBJECT_LINE = /^بابەت\s*[:：]\s*(.+)$/u;
 const TRICK_LINE = /^(?:فەن|فەنەکە|فێڵ|ڕێگا|ڕێگاکە|ڕێک)\s*[:：]\s*(.+)$/u;
+const LAW_LINE = /^(یاسا|ڕێسا|یاسایا)\s*[:：]\s*(.*)$/u;
+const SUBST_LINE = /^(جێگرتنەوە|دانان)\s*[:：]\s*(.*)$/u;
+const HOW_LINE = /^(چۆن|چاوا)\s*[:：]\s*(.*)$/u;
 const ANSWER_LINE = /^«?(?:وەڵام(?:ی کۆتایی)?|بەرسڤ(?:ا دووماهیکێ)?)\s*[:：]\s*(.+?)»?$/u;
 const WHY_TRICK_LINE = /^(بۆچی(?: ئەم| ئەڤ)? ?فەنە?)\s*[:：]\s*(.*)$/u;
 const BECAUSE_LINE = /^(چونکە|چونکی|چونکێ|لەبەر ئەوەی|Because)\s*[:：]\s*(.*)$/iu;
@@ -226,7 +229,6 @@ const Callout: React.FC<CalloutProps> = ({ tone, icon, label, text }) => (
 
 export const SolutionCardBody: React.FC<SolutionCardBodyProps> = ({
   text,
-  methodLabel = 'فەن',
   finalAnswerLabel = 'وەڵام',
 }) => {
   const parsed = useMemo(() => parseSolutionText(text), [text]);
@@ -247,16 +249,24 @@ export const SolutionCardBody: React.FC<SolutionCardBodyProps> = ({
             </div>
           );
         }
-        if ((m = plain.match(TRICK_LINE))) {
+        // Names of tricks are never shown, including in older saved answers
+        if (TRICK_LINE.test(plain) || WHY_TRICK_LINE.test(plain)) return null;
+        if ((m = plain.match(LAW_LINE))) {
           return (
-            <Callout key={idx} label={methodLabel} text={m[1]} icon={<Zap className="w-4 h-4" />}
+            <Callout key={idx} label={m[1]} text={m[2]} icon={<Scale className="w-4 h-4" />}
               tone="border-[#FCD34D] dark:border-[#7C5A0B] bg-[#FFF8E1] dark:bg-[#2B210A] text-[#8A5A00] dark:text-[#FCD34D]" />
           );
         }
-        if ((m = plain.match(WHY_TRICK_LINE))) {
+        if ((m = plain.match(HOW_LINE))) {
           return (
             <Callout key={idx} label={m[1]} text={m[2]} icon={<Lightbulb className="w-4 h-4" />}
               tone="border-[#BFDBFE] dark:border-[#1E3A5F] bg-[#EFF6FF] dark:bg-[#0D1B2E] text-[#1D4ED8] dark:text-[#93C5FD]" />
+          );
+        }
+        if ((m = plain.match(SUBST_LINE))) {
+          return (
+            <Callout key={idx} label={m[1]} text={m[2]} icon={<Replace className="w-4 h-4" />}
+              tone="border-[#FBCFE8] dark:border-[#6B2148] bg-[#FDF2F8] dark:bg-[#2A0F1E] text-[#BE185D] dark:text-[#F9A8D4]" />
           );
         }
         if ((m = plain.match(BECAUSE_LINE))) {

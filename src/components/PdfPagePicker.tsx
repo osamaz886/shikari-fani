@@ -11,6 +11,7 @@ interface PdfPagePickerProps {
   file: File;
   onCancel: () => void;
   onDone: (file: File) => void;
+  dialect: 'sorani' | 'badini';
 }
 
 const MAX_PAGES = 40;
@@ -82,7 +83,7 @@ const Thumb: React.FC<{ doc: any; page: number; selected: boolean; onToggle: () 
   );
 };
 
-export default function PdfPagePicker({ file, onCancel, onDone }: PdfPagePickerProps) {
+export default function PdfPagePicker({ file, onCancel, onDone, dialect }: PdfPagePickerProps) {
   const [doc, setDoc] = useState<any>(null);
   const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState<number[]>([]);
@@ -101,7 +102,9 @@ export default function PdfPagePicker({ file, onCancel, onDone }: PdfPagePickerP
         const data = new Uint8Array(await file.arrayBuffer());
         task = pdfjs.getDocument({ data, wasmUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/wasm/' });
         const loaded = await task.promise;
-        if (alive) setDoc(loaded);
+        if (!alive) return;
+        setDoc(loaded);
+        if (loaded.numPages === 1) setSelected([1]);
       } catch {
         if (alive) setFailed(true);
       }
@@ -198,7 +201,7 @@ export default function PdfPagePicker({ file, onCancel, onDone }: PdfPagePickerP
         <div className="flex items-center gap-2 min-w-0">
           <Files className="w-6 h-6 shrink-0" />
           <div className="min-w-0">
-            <div className="text-sm font-bold">لاپەڕەکان هەڵبژێرە</div>
+            <div className="text-sm font-bold">{dialect === 'badini' ? 'لاپەران هەلبژێرە' : 'لاپەڕەکان هەڵبژێرە'}</div>
             <div className="text-[11px] truncate opacity-90">
               {file.name} · {formatFileSize(file.size)}
               {doc ? ` · ${doc.numPages} لاپەڕە` : ''}
@@ -219,6 +222,13 @@ export default function PdfPagePicker({ file, onCancel, onDone }: PdfPagePickerP
           <input inputMode="numeric" value={to} onChange={(e) => setTo(e.target.value)} className={numberInput} aria-label="تا لاپەڕە" />
           <button type="button" onClick={selectRange} className="min-h-[38px] inline-flex items-center gap-1 rounded-lg bg-[#4F46E5] text-white px-3 text-xs font-bold cursor-pointer">
             <ListChecks className="w-4 h-4" /> دیاری بکە
+          </button>
+          <button
+            type="button"
+            onClick={() => setSelected(Array.from({ length: Math.min(doc.numPages, MAX_PAGES) }, (_, i) => i + 1))}
+            className="min-h-[38px] inline-flex items-center gap-1 rounded-lg border border-[#4F46E5] text-[#4F46E5] px-3 text-xs font-bold cursor-pointer"
+          >
+            <Files className="w-4 h-4" /> {dialect === 'badini' ? 'هەمی' : 'هەموو'}
           </button>
           <button type="button" onClick={() => setSelected([])} className="min-h-[38px] inline-flex items-center gap-1 rounded-lg border border-[#DCE3DF] dark:border-[#24332E] px-3 text-xs cursor-pointer">
             <Eraser className="w-4 h-4" /> سڕینەوە
@@ -276,7 +286,7 @@ export default function PdfPagePicker({ file, onCancel, onDone }: PdfPagePickerP
           className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#0B6E52] text-white font-bold text-sm cursor-pointer disabled:opacity-40"
         >
           {selected.length > 0 && size === null ? <Loader2 className="w-5 h-5 animate-spin" /> : <CheckCircle2 className="w-5 h-5" />}
-          بارکردنی لاپەڕە هەڵبژێردراوەکان
+          {dialect === 'badini' ? 'بارکرنا لاپەرێن هەلبژارتی' : 'بارکردنی لاپەڕە هەڵبژێردراوەکان'}
         </button>
       </footer>
     </div>

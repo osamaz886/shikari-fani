@@ -54,6 +54,8 @@ export interface ChatMessage {
   createdAt: number;
   error?: boolean;
   streaming?: boolean;
+  /** Finished answers per `mode|dialect`, so switching back is instant */
+  variants?: Record<string, string>;
 }
 
 export interface ChatSession {

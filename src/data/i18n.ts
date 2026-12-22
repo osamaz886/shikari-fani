@@ -199,14 +199,14 @@ export const UI_COPY: Record<Dialect, UICopy> = {
     brand: 'زیرەک',
     nav: {
       solver: 'شیکار',
-      tricks: 'فەنەکان',
+      tricks: 'ڕابەر',
       quiz: 'تاقیکردنەوە',
       saved: 'پاشەکەوت',
       settings: 'ڕێکخستن',
     },
     mobileTitle: {
       solver: 'زیرەک',
-      tricks: 'کتێبخانەی فەنەکان',
+      tricks: 'ڕابەر',
       quiz: 'تاقیکردنەوەی وزاری',
       saved: 'پاشەکەوتکراوەکان',
       settings: 'ڕێکخستنەکان',
@@ -221,7 +221,7 @@ export const UI_COPY: Record<Dialect, UICopy> = {
     lightMode: 'دۆخی ڕۆشن',
     darkMode: 'دۆخی تاریک',
     modes: {
-      fani: { label: 'فەنی خێرا', hint: 'کورتترین ڕێگای شیکار' },
+      fani: { label: 'خێرا', hint: 'کورتترین ڕێگای شیکار' },
       wazari: { label: 'وزاری', hint: 'ستایلی هەڵبژاردنی پۆلی ١٢' },
       detailed: { label: 'وردەکاری', hint: 'هەنگاو بە هەنگاو وەک کتێب' },
     },
@@ -325,8 +325,8 @@ export const UI_COPY: Record<Dialect, UICopy> = {
     goToSolver: 'بڕۆ بۆ شیکار',
     savedEmptyTrickTitle: 'هیچ فەنێکت نیشانە نەکردووە',
     savedEmptyTrickDesc:
-      'لە کتێبخانەی فەنەکاندا ئەو یاسا گرنگانە نیشانە بکە کە دەتەوێت شەوی تاقیکردنەوە بە خێرایی چاویان پێدا بخشێنیتەوە.',
-    openTricks: 'کردنەوەی فەنەکان',
+      'لە ڕابەردا ئەو یاسا گرنگانە نیشانە بکە کە دەتەوێت شەوی تاقیکردنەوە بە خێرایی چاویان پێدا بخشێنیتەوە.',
+    openTricks: 'کردنەوەی ڕابەر',
     settingsKicker: 'ئەپی زیرەک',
     settingsTitle: 'ڕێکخستنەکان و دامەزراندن',
     appearanceTitle: 'ڕووکار، زاراوە و شێوازی خوێندن',
@@ -371,14 +371,14 @@ export const UI_COPY: Record<Dialect, UICopy> = {
     brand: 'زیرەک',
     nav: {
       solver: 'شیکار',
-      tricks: 'ڕێکێن بلەز',
+      tricks: 'ڕێبەر',
       quiz: 'ئەزموون',
       saved: 'هەلگرتی',
       settings: 'ڕێکخستن',
     },
     mobileTitle: {
       solver: 'زیرەک',
-      tricks: 'پەرتووکخانا ڕێکێن بلەز',
+      tricks: 'ڕێبەر',
       quiz: 'ئەزموونا وەزاری',
       saved: 'پاشەکەوتکری',
       settings: 'ڕێکخستن',
@@ -393,7 +393,7 @@ export const UI_COPY: Record<Dialect, UICopy> = {
     lightMode: 'دۆخێ ڕۆهن',
     darkMode: 'دۆخێ تاری',
     modes: {
-      fani: { label: 'شیکارا بلەز', hint: 'کورتترین ڕێکا شیکارێ' },
+      fani: { label: 'بلەز', hint: 'کورتترین ڕێکا شیکارێ' },
       wazari: { label: 'وەزاری', hint: 'ستایلێ هەلبژارتنێ یێ پۆلا ١٢' },
       detailed: { label: 'ب وردی', hint: 'گاڤ ب گاڤ وەکی پەرتووکێ' },
     },

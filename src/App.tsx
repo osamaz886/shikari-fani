@@ -268,7 +268,7 @@ export default function App() {
             dialect={dialect}
             bookmarkedTrickIds={bookmarkedTrickIds}
             onToggleBookmarkTrick={handleToggleBookmarkTrick}
-            onPracticeInSolver={(q) => handlePracticeInSolver(q, 'math')}
+            onPracticeInSolver={handlePracticeInSolver}
           />
         )}
 
