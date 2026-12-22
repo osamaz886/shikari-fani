@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import katex from 'katex';
-import { BookOpen, CheckCircle2, HelpCircle, Lightbulb, Replace, Scale } from 'lucide-react';
+import { BookOpen, CheckCircle2, ClipboardList, ShieldAlert, HelpCircle, Lightbulb, Replace, Scale } from 'lucide-react';
 
 /** Kurdish / Arabic lines go right-to-left, English and pure math lines left-to-right. */
 export function textDirection(text: string): 'rtl' | 'ltr' {
@@ -149,6 +149,8 @@ const TRICK_LINE = /^(?:فەن|فەنەکە|فێڵ|ڕێگا|ڕێگاکە|ڕێک)
 const LAW_LINE = /^(یاسا|ڕێسا|یاسایا)\s*[:：]\s*(.*)$/u;
 const SUBST_LINE = /^(جێگرتنەوە|دانان)\s*[:：]\s*(.*)$/u;
 const HOW_LINE = /^(چۆن|چاوا)\s*[:：]\s*(.*)$/u;
+const GIVEN_LINE = /^(دراوەکان|دراو|داواکراو|خواستی)\s*[:：]\s*(.*)$/u;
+const NOTE_LINE = /^(ئاگادار بە|ئاگەهدار بە|دڵنیابوونەوە|پشتراستکرن)\s*[:：]\s*(.*)$/u;
 const ANSWER_LINE = /^«?(?:وەڵام(?:ی کۆتایی)?|بەرسڤ(?:ا دووماهیکێ)?)\s*[:：]\s*(.+?)»?$/u;
 const WHY_TRICK_LINE = /^(بۆچی(?: ئەم| ئەڤ)? ?فەنە?)\s*[:：]\s*(.*)$/u;
 const BECAUSE_LINE = /^(چونکە|چونکی|چونکێ|لەبەر ئەوەی|Because)\s*[:：]\s*(.*)$/iu;
@@ -255,6 +257,18 @@ export const SolutionCardBody: React.FC<SolutionCardBodyProps> = ({
           return (
             <Callout key={idx} label={m[1]} text={m[2]} icon={<Scale className="w-4 h-4" />}
               tone="border-[#FCD34D] dark:border-[#7C5A0B] bg-[#FFF8E1] dark:bg-[#2B210A] text-[#8A5A00] dark:text-[#FCD34D]" />
+          );
+        }
+        if ((m = plain.match(GIVEN_LINE))) {
+          return (
+            <Callout key={idx} label={m[1]} text={m[2]} icon={<ClipboardList className="w-4 h-4" />}
+              tone="border-[#A5F3FC] dark:border-[#155E75] bg-[#ECFEFF] dark:bg-[#082F36] text-[#0E7490] dark:text-[#67E8F9]" />
+          );
+        }
+        if ((m = plain.match(NOTE_LINE))) {
+          return (
+            <Callout key={idx} label={m[1]} text={m[2]} icon={<ShieldAlert className="w-4 h-4" />}
+              tone="border-[#FECACA] dark:border-[#7F1D1D] bg-[#FEF2F2] dark:bg-[#2C1010] text-[#B91C1C] dark:text-[#FCA5A5]" />
           );
         }
         if ((m = plain.match(HOW_LINE))) {

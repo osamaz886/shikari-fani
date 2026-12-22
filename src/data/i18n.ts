@@ -27,31 +27,6 @@ export const SUBJECTS: SubjectInfo[] = [
     label: { sorani: 'کیمیا', badini: 'کیمیا' },
     english: 'Chemistry',
   },
-  {
-    id: 'biology',
-    label: { sorani: 'زیندەزانی', badini: 'زیندەوەرزانی' },
-    english: 'Biology',
-  },
-  {
-    id: 'kurdish',
-    label: { sorani: 'کوردی', badini: 'کوردی' },
-    english: 'Kurdish',
-  },
-  {
-    id: 'arabic',
-    label: { sorani: 'عەرەبی', badini: 'عەرەبی' },
-    english: 'Arabic',
-  },
-  {
-    id: 'english',
-    label: { sorani: 'ئینگلیزی', badini: 'ئینگلیزی' },
-    english: 'English',
-  },
-  {
-    id: 'religion',
-    label: { sorani: 'ئایین', badini: 'ئایین' },
-    english: 'Religion',
-  },
 ];
 
 export const SUBJECT_MAP: Record<SubjectId, SubjectInfo> = Object.fromEntries(
@@ -303,7 +278,7 @@ export const UI_COPY: Record<Dialect, UICopy> = {
     quizTitle: 'تاقیکردنەوەی خێرای هەڵبژاردن',
     quizNewAI: 'پرسیاری نوێ بۆ ئەم بابەتە',
     quizGenerating: 'دروستکردنی پرسیار...',
-    quizOfflineNote: 'بۆ دروستکردنی پرسیاری فیزیا، کیمیا، زیندەزانی، زمان و ئایین پەیوەندی ئینتەرنێت پێویستە.',
+    quizOfflineNote: 'بۆ دروستکردنی پرسیاری فیزیا و کیمیا پەیوەندی ئینتەرنێت پێویستە.',
     statAnswered: 'وەڵامدراوەکان',
     statAccuracy: 'ڕێژەی دروستی',
     statStreak: 'ڕیزبەندی ئێستا',
@@ -362,7 +337,7 @@ export const UI_COPY: Record<Dialect, UICopy> = {
     no: 'نەخێر',
     aboutTitle: 'دەربارەی زیرەک',
     aboutBody:
-      'ئامادەکراوە بۆ قوتابیانی پۆلی ١٢ی زانستی و پەروەردەی ئیسلامی (ئایین) بە هەردوو زاراوەی سۆرانی و بادینی. دەتوانیت PDFی کتێب، مەلزەمە و پرسیاری وزاری باربکەیت بۆ شیکار و پوختەکردن. پەڕگە بارکراوەکان تەنها لە کاتی شیکاردا دەنێردرێن و پاشەکەوتی مێژوو تەنها لەسەر ئامێری خۆت هەڵدەگیرێت.',
+      'تایبەتە بە بیرکاری، فیزیا و کیمیا، بە سۆرانی و بادینی. وێنە یان PDF بنێرە و بە سێ جۆر شیکاری وەربگرە: خێرا، وزاری و وردەکاری.',
     pdfWrongType: 'تکایە تەنها پەڕگەی PDF هەڵبژێرە.',
     pdfTooLarge: 'قەبارەی PDF زۆر گەورەیە. تکایە پەڕگەیەکی بچووکتر لە ٣ مێگابایت هەڵبژێرە.',
     pdfReadError: 'خوێندنەوەی پەڕگەی PDF سەرکەوتوو نەبوو.',
@@ -475,7 +450,7 @@ export const UI_COPY: Record<Dialect, UICopy> = {
     quizTitle: 'ئەزموونا بلەز یا هەلبژارتنێ',
     quizNewAI: 'پرسیارا نوو بۆ ڤی بابەتی',
     quizGenerating: 'چێکرنا پرسیارێ...',
-    quizOfflineNote: 'بۆ چێکرنا پرسیارێن فیزیا، کیمیا، زیندەوەرزانی، زمان و ئایین هێلا ئینتەرنێتێ پێدڤیە.',
+    quizOfflineNote: 'بۆ چێکرنا پرسیارێن فیزیا و کیمیا هێلا ئینتەرنێتێ پێدڤیە.',
     statAnswered: 'بەرسڤدای',
     statAccuracy: 'ڕێژەیا دروستیێ',
     statStreak: 'ڕێزبەندا نها',
@@ -534,7 +509,7 @@ export const UI_COPY: Record<Dialect, UICopy> = {
     no: 'نەخێر',
     aboutTitle: 'دەربارەی زیرەک',
     aboutBody:
-      'هاتیە ئامادەکرن بۆ قوتابیێن پۆلا ١٢ زانستی و پەروەردەیا ئیسلامی (ئایین) ب هەردوو زاراوەیێن بادینی و سۆرانی. دشی PDF یا پەرتووک، مەلزەمە و پرسیارێن وەزاری باربکەی بۆ شیکار و پوختەکرنێ. پەڕگە بتنێ د دەمێ شیکارێ دا دهێنە هنارتن و دیرووک بتنێ ل سەر ئامیرێ تە دهێتە هەلگرتن.',
+      'تایبەتە ب بیرکاری، فیزیا و کیمیا، ب سۆرانی و بادینی. وێنە یان PDF بهنێرە و ب سێ جۆران شیکارێ وەربگرە: بلەز، وەزاری و ب وردی.',
     pdfWrongType: 'هیڤیە بتنێ پەڕگەیا PDF هەلبژێرە.',
     pdfTooLarge: 'قەبارەیێ PDF گەلەک مەزنە. هیڤیە پەڕگەیەکا بچووکتر ژ ٣ مێگابایت هەلبژێرە.',
     pdfReadError: 'خاندنا پەڕگەیا PDF سەرکەفتی نەبوو.',

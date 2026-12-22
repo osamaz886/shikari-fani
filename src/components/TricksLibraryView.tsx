@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { ArrowUpLeft, Bookmark, BookmarkCheck, ChevronDown, ChevronUp, Compass } from 'lucide-react';
-import { CHAPTERS, MATH_TRICKS } from '../data/curriculum';
-import { GUIDE_RULES, GUIDE_SUBJECTS, MATH_BADINI, type GuideSubject } from '../data/guide';
-import type { ChapterId, Dialect, SubjectId } from '../types';
+import { MATH_TRICKS } from '../data/curriculum';
+import { GUIDE_LAWS, GUIDE_SUBJECTS, MATH_BADINI, SYMBOLS, type GuideSubject } from '../data/guide';
+import type { Dialect, SubjectId } from '../types';
 import { MathText, textDirection } from './MathText';
 
 interface TricksLibraryViewProps {
@@ -29,7 +29,8 @@ export const TricksLibraryView: React.FC<TricksLibraryViewProps> = ({
   onPracticeInSolver,
 }) => {
   const [subject, setSubject] = useState<GuideSubject>('math');
-  const [chapter, setChapter] = useState<'all' | ChapterId>('all');
+  const [chapter, setChapter] = useState('all');
+  const [search, setSearch] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
   const badini = dialect === 'badini';
   const practiceFor = (title: string, name: string) =>
@@ -38,9 +39,24 @@ export const TricksLibraryView: React.FC<TricksLibraryViewProps> = ({
       : `پرسیارێکی ڕاهێنانی ${name} لەسەر «${title}» بدە و هەنگاو بە هەنگاو شی بکەوە.`;
   const name = GUIDE_SUBJECTS.find((s) => s.id === subject)!.label[dialect];
 
-  const cards: Card[] =
-    subject === 'math'
-      ? MATH_TRICKS.filter((tr) => chapter === 'all' || tr.chapter === chapter).map((tr) => {
+  const laws = GUIDE_LAWS.filter((l) => l.subject === subject);
+  const chapters = [...new Map(laws.map((l) => [l.chapter, l.chapterName[dialect]]))];
+  const lawCards: Card[] = laws
+    .filter((l) => chapter === 'all' || l.chapter === chapter)
+    .map((l) => ({
+      id: l.id,
+      title: l.title[dialect],
+      rule: l.rule,
+      how: l.symbols.map((k) => `$${SYMBOLS[k].tex}$ = ${SYMBOLS[k].name[dialect]}`).join('، '),
+      example: '',
+      steps: [],
+      practice: practiceFor(l.title[dialect], name),
+    }));
+  // Worked examples (math only) follow the laws of their chapter
+  const workedCards: Card[] =
+    subject !== 'math'
+      ? []
+      : MATH_TRICKS.filter((tr) => chapter === 'all' || tr.chapter === chapter).map((tr) => {
           const title = badini && MATH_BADINI[tr.id] ? MATH_BADINI[tr.id][0] : tr.title.replace(/^فەنی /, '');
           return {
             id: tr.id,
@@ -51,16 +67,10 @@ export const TricksLibraryView: React.FC<TricksLibraryViewProps> = ({
             steps: [...tr.exampleSteps, `${badini ? 'بەرسڤ' : 'وەڵام'}: ${tr.exampleAnswer}`],
             practice: practiceFor(title, name),
           };
-        })
-      : GUIDE_RULES.filter((r) => r.subject === subject).map((r) => ({
-          id: `${r.subject}-${r.title.sorani}`,
-          title: r.title[dialect],
-          rule: r.rule,
-          how: r.how[dialect],
-          example: r.example,
-          steps: r.steps.map((s) => s[dialect]),
-          practice: practiceFor(r.title[dialect], name),
-        }));
+        });
+
+  const q = search.trim().toLowerCase();
+  const cards = [...lawCards, ...workedCards].filter((c) => !q || `${c.title} ${c.rule}`.toLowerCase().includes(q));
 
   return (
     <div dir="rtl" className="flex-1 overflow-y-auto">
@@ -70,12 +80,15 @@ export const TricksLibraryView: React.FC<TricksLibraryViewProps> = ({
           <h2 className="font-display text-xl font-bold">{badini ? 'ڕێبەر' : 'ڕابەر'}</h2>
         </div>
 
-        <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
+        <div className="grid grid-cols-3 gap-2">
           {GUIDE_SUBJECTS.map(({ id, label, Icon, tone }) => (
             <button
               key={id}
               type="button"
-              onClick={() => setSubject(id)}
+              onClick={() => {
+                setSubject(id);
+                setChapter('all');
+              }}
               aria-pressed={subject === id}
               className={`rounded-2xl border-2 p-2 flex flex-col items-center gap-1.5 bg-white dark:bg-[#121B18] cursor-pointer active:scale-95 transition-transform ${
                 subject === id ? 'border-[#4F46E5]' : 'border-transparent'
@@ -89,22 +102,28 @@ export const TricksLibraryView: React.FC<TricksLibraryViewProps> = ({
           ))}
         </div>
 
-        {subject === 'math' && (
-          <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
-            {[{ id: 'all' as const, shortTitle: badini ? 'هەمی' : 'هەموو' }, ...CHAPTERS].map((ch) => (
-              <button
-                key={ch.id}
-                type="button"
-                onClick={() => setChapter(ch.id)}
-                className={`min-h-[36px] px-3 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
-                  chapter === ch.id ? 'bg-[#0B6E52] text-white' : 'bg-white dark:bg-[#121B18]'
-                }`}
-              >
-                {ch.shortTitle}
-              </button>
-            ))}
-          </div>
-        )}
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder={badini ? '🔍 ل یاسایەکێ بگەڕە...' : '🔍 بگەڕێ بۆ یاسایەک...'}
+          className="w-full min-h-[44px] rounded-xl border border-[#DCE3DF] dark:border-[#24332E] bg-white dark:bg-[#121B18] px-4 text-sm"
+        />
+
+        <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+          {[['all', badini ? 'هەمی' : 'هەموو'], ...chapters].map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setChapter(id)}
+              className={`min-h-[36px] px-3 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+                chapter === id ? 'bg-[#0B6E52] text-white' : 'bg-white dark:bg-[#121B18]'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {cards.map((card) => {
@@ -116,7 +135,7 @@ export const TricksLibraryView: React.FC<TricksLibraryViewProps> = ({
                   <h3 className="font-display text-base font-bold text-[#4F46E5] dark:text-[#A5B4FC]">
                     <MathText text={card.title} />
                   </h3>
-                  {subject === 'math' && (
+                  {card.steps.length > 0 && (
                     <button type="button" onClick={() => onToggleBookmarkTrick(card.id)} aria-label={badini ? 'هەلگرتن' : 'پاشەکەوت'} className="w-9 h-9 shrink-0 inline-flex items-center justify-center cursor-pointer text-[#0B6E52]">
                       {marked ? <BookmarkCheck className="w-5 h-5" /> : <Bookmark className="w-5 h-5" />}
                     </button>
@@ -125,9 +144,11 @@ export const TricksLibraryView: React.FC<TricksLibraryViewProps> = ({
                 <div dir={textDirection(card.rule)} className="rounded-xl bg-[#FFF8E1] dark:bg-[#2B210A] px-3 py-2 overflow-x-auto">
                   <MathText text={card.rule} />
                 </div>
+                {card.how && (
                 <p className="text-sm leading-relaxed">
                   <MathText text={card.how} />
                 </p>
+                )}
 
                 {open && (
                   <div className="space-y-2 text-sm border-t border-[#ECF1EE] dark:border-[#1E2B26] pt-3">
@@ -146,7 +167,7 @@ export const TricksLibraryView: React.FC<TricksLibraryViewProps> = ({
                 )}
 
                 <div className="flex items-center justify-between gap-2">
-                  <button type="button" onClick={() => setOpenId(open ? null : card.id)} aria-expanded={open} className="min-h-[38px] inline-flex items-center gap-1 text-xs font-bold text-[#0B6E52] dark:text-[#34D399] cursor-pointer">
+                  <button type="button" disabled={card.steps.length === 0} style={{ visibility: card.steps.length ? 'visible' : 'hidden' }} onClick={() => setOpenId(open ? null : card.id)} aria-expanded={open} className="min-h-[38px] inline-flex items-center gap-1 text-xs font-bold text-[#0B6E52] dark:text-[#34D399] cursor-pointer">
                     {open ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                     {badini ? 'نموونە' : 'نموونە'}
                   </button>
