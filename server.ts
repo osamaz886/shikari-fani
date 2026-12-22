@@ -12,6 +12,8 @@ const PORT = Number(process.env.PORT) || 3000;
 const MODEL_NAME = 'gemini-helium';
 // Used when the main model fails (overloaded, temporary server error, limit)
 const FALLBACK_MODEL = 'gemini-flash-latest';
+// Light model: much less crowded, so students still get an answer at busy times
+const LIGHT_MODEL = 'gemini-flash-lite-latest';
 
 /** Real reason of a failure, short and without secrets, so it can be fixed from a screenshot. */
 function errorDetail(err: unknown): string {
@@ -419,20 +421,26 @@ async function startServer() {
     res.write(': ok\n\n');
     let emittedText = false;
     let failure: unknown = null;
+    const failures: string[] = [];
 
-    for (const model of [MODEL_NAME, FALLBACK_MODEL]) {
+    for (const model of [MODEL_NAME, FALLBACK_MODEL, LIGHT_MODEL]) {
       if (clientClosed || emittedText) break;
       try {
-        const stream = await ai.interactions.create({
+        const stream = await ai.interactions.create(
+          {
           model,
           input,
           system_instruction: systemInstruction,
           generation_config: {
-            thinking_level: mode === 'fani' ? 'low' : 'medium',
+            thinking_level: 'low',
           },
           stream: true,
           store: false,
-        });
+          },
+          // Don't wait and retry a busy model; move straight to the next one
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          { maxRetries: 0 } as any,
+        );
 
         for await (const event of stream) {
           if (clientClosed) break;
@@ -447,13 +455,14 @@ async function startServer() {
       } catch (err) {
         console.error(`solve failed with ${model}:`, err);
         failure = err;
+        failures.push(`${model}: ${errorDetail(err)}`);
       }
     }
 
     if (!clientClosed) {
       if (failure) {
         const mapped = mapGeminiError(failure, dialect);
-        writeEvent({ type: 'error', error: `${mapped.message}\n${errorDetail(failure)}` });
+        writeEvent({ type: 'error', error: `${mapped.message}\n${failures.join('\n')}` });
       } else if (!emittedText) {
         writeEvent({ type: 'error', error: localizeError(dialect, 'empty') });
       } else {

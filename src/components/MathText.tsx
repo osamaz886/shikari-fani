@@ -294,7 +294,7 @@ export const SolutionCardBody: React.FC<SolutionCardBodyProps> = ({
             <div key={idx} dir={textDirection(plain)} className="rounded-xl border-2 border-[#34D399] dark:border-[#1C4E3D] bg-[#E7F8F0] dark:bg-[#0E2920] px-4 py-3 flex flex-wrap items-center gap-2.5">
               <CheckCircle2 className="w-5 h-5 shrink-0 text-[#0B8A64] dark:text-[#6EE7B7]" />
               <span className="text-sm font-bold text-[#09523D] dark:text-[#6EE7B7]">{finalAnswerLabel}:</span>
-              <div className="text-base font-bold text-[#073B2C] dark:text-[#ECFDF5] min-w-0 overflow-x-auto">
+              <div className="text-base font-bold text-[#073B2C] dark:text-[#ECFDF5] min-w-0 overflow-x-auto overflow-y-hidden py-1">
                 <MathText text={m[1]} />
               </div>
             </div>
