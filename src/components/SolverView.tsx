@@ -1093,7 +1093,7 @@ export const SolverView: React.FC<SolverViewProps> = ({
                       <div className="space-y-3">
                         <div className="flex items-start gap-2.5 text-sm text-[#992B24] dark:text-[#FCA5A5]">
                           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                          <span>{msg.text}</span>
+                          <span className="whitespace-pre-line break-words min-w-0">{msg.text}</span>
                         </div>
                         <button
                           type="button"

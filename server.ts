@@ -10,6 +10,16 @@ const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
 const MODEL_NAME = 'gemini-helium';
+// Used when the main model fails (overloaded, temporary server error, limit)
+const FALLBACK_MODEL = 'gemini-flash-latest';
+
+/** Real reason of a failure, short and without secrets, so it can be fixed from a screenshot. */
+function errorDetail(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err ?? '');
+  const status = (err as { status?: unknown } | null)?.status;
+  const clean = raw.replace(/AIza[\w-]+|AQ\.[\w.-]+|key=[^&\s"]+/g, '***').replace(/\s+/g, ' ').trim();
+  return `[${typeof status === 'number' ? status : '-'}] ${clean.slice(0, 180)}`;
+}
 
 type Dialect = 'sorani' | 'badini';
 type SubjectId =
@@ -406,45 +416,50 @@ async function startServer() {
       }
     };
 
-    try {
-      res.write(': ok\n\n');
-      const stream = await ai.interactions.create({
-        model: MODEL_NAME,
-        input,
-        system_instruction: systemInstruction,
-        generation_config: {
-          thinking_level: mode === 'fani' ? 'low' : 'medium',
-        },
-        stream: true,
-        store: false,
-      });
+    res.write(': ok\n\n');
+    let emittedText = false;
+    let failure: unknown = null;
 
-      let emittedText = false;
-      for await (const event of stream) {
-        if (clientClosed) break;
-        if (event.event_type === 'step.delta' && event.delta.type === 'text' && event.delta.text) {
-          emittedText = true;
-          writeEvent({ type: 'delta', text: event.delta.text });
-        }
-      }
+    for (const model of [MODEL_NAME, FALLBACK_MODEL]) {
+      if (clientClosed || emittedText) break;
+      try {
+        const stream = await ai.interactions.create({
+          model,
+          input,
+          system_instruction: systemInstruction,
+          generation_config: {
+            thinking_level: mode === 'fani' ? 'low' : 'medium',
+          },
+          stream: true,
+          store: false,
+        });
 
-      if (!clientClosed) {
-        if (!emittedText) {
-          writeEvent({
-            type: 'error',
-            error: localizeError(dialect, 'empty'),
-          });
-        } else {
-          writeEvent({ type: 'done' });
+        for await (const event of stream) {
+          if (clientClosed) break;
+          if (event.event_type === 'step.delta' && event.delta.type === 'text' && event.delta.text) {
+            emittedText = true;
+            writeEvent({ type: 'delta', text: event.delta.text });
+          } else if (event.event_type === 'error') {
+            throw new Error(JSON.stringify((event as { error?: unknown }).error ?? event));
+          }
         }
-        res.end();
+        failure = null;
+      } catch (err) {
+        console.error(`solve failed with ${model}:`, err);
+        failure = err;
       }
-    } catch (err) {
-      const mapped = mapGeminiError(err, dialect);
-      writeEvent({ type: 'error', error: mapped.message });
-      if (!res.writableEnded) {
-        res.end();
+    }
+
+    if (!clientClosed) {
+      if (failure) {
+        const mapped = mapGeminiError(failure, dialect);
+        writeEvent({ type: 'error', error: `${mapped.message}\n${errorDetail(failure)}` });
+      } else if (!emittedText) {
+        writeEvent({ type: 'error', error: localizeError(dialect, 'empty') });
+      } else {
+        writeEvent({ type: 'done' });
       }
+      res.end();
     }
   });
 
